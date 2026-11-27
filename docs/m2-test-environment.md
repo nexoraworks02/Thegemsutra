@@ -133,6 +133,42 @@ cross-cart deletion, `replace_line_id` and concurrency.
 - The 14 legacy per-metal variants still exist in the development database; they are now
   refused by every cart path but are not removed.
 
+## M2.3 standard demo products (test environment only)
+
+Five temporary, **non-personalised** products from the Demo Catalog, imported as native Medusa
+products (no design definitions), defined in `scripts/m2test-standard-products.json`:
+
+| Catalog id | Title (from the catalog) | Variants (neutral "Test option") | Synthetic PKR | Available stock |
+|---|---|---|---|---|
+| DEMO-RNG-001 | Aqua Leaf Halo Ring | DEMO-RNG-001-A / -B | 11,111 / 22,222 | 5 / 2 |
+| DEMO-RNG-008 | Red Heart Halo Ring | DEMO-RNG-008-1 | 88,888 | 0 (out of stock) |
+| DEMO-EAR-002 | Braided C-Hoops | DEMO-EAR-002-1 | 11,111 | 10 |
+| DEMO-NCK-001 | Purple Kite Pendant Necklace | DEMO-NCK-001-A / -B | 22,222 / 33,333 | 3 / 1 |
+| DEMO-NCK-004 | Purple Accent Bar Necklace | DEMO-NCK-004-1 | 8,888 | 100 |
+
+Each product: `metadata` `{kind: "standard", demo: true, catalog_id, asset, test_scenario}`,
+category (Rings / Earrings / Necklaces), product type "Demo standard jewelry", image = the
+catalog's `full` WebP (original aspect), thumbnail = the `card` WebP, served by the local image
+service (loopback only, so it works for the test backend and the local test storefront; it is
+not a production image host). No material, purity, stone, size, weight or dimension fields.
+
+```bash
+npm run m2test -- standard plan                 # dry run: proposed changes only
+npm run m2test -- standard apply [--reset-stock] # create/update the five; --reset-stock: available = spec
+npm run m2test -- standard cleanup-plan         # dry run: affected products/variants/inventory + references
+npm run m2test -- standard cleanup              # delete them, only if no cart/order/reservation refers to them
+npm run m2test -- standard-test                 # 14 tests: structure, images, availability, inventory, carts
+```
+
+**Importer rules:** products are identified by `metadata.catalog_id` + catalog handle; titles,
+handles and images come from the active Demo Catalog; the catalog's primary image must equal the
+spec's `pinned_asset` (otherwise refused unless `--accept-image-changes`); SKUs must start with
+`DEMO-<id>-`, prices must be synthetic repeated-digit values; any handle/SKU owned by another or a
+personalised product, or a style-code-like SKU, refuses the whole run. Updates rewrite only the
+product fields, prices and missing variants; variants are never deleted; stock changes only with
+`--reset-stock` (sets stocked = spec + reserved). Cleanup never targets JS0001-JS0003, JSN900 or
+fixtures and refuses while carts, orders or reservations reference the products.
+
 ### Original finding (for the record)
 
 **Assumption that breaks:** personalised lines are only ever created by

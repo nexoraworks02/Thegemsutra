@@ -1,0 +1,55 @@
+{
+  "schema": "thegemsutra.m2test-standard-products",
+  "schemaVersion": 1,
+  "note": "M2.3 - five TEMPORARY standard (non-personalised) demo products for the isolated M2 test environment only. Titles and images come from the Demo Catalog (authoritative). Option values are neutral test labels; prices are synthetic repeated-digit PKR values; stock levels exist only to exercise inventory scenarios. Nothing here states metal, purity, stones, size, weight or dimensions.",
+  "productType": "Demo standard jewelry",
+  "categories": { "rings": "Rings", "earrings": "Earrings", "necklaces": "Necklaces" },
+  "products": [
+    {
+      "catalog_id": "DEMO-RNG-001",
+      "category": "rings",
+      "pinned_asset": "img_5604590febc963d3",
+      "scenario": "two options; limited stock on option B",
+      "option": "Test option",
+      "variants": [
+        { "sku": "DEMO-RNG-001-A", "value": "A", "price": 11111, "stock": 5 },
+        { "sku": "DEMO-RNG-001-B", "value": "B", "price": 22222, "stock": 2 }
+      ]
+    },
+    {
+      "catalog_id": "DEMO-RNG-008",
+      "category": "rings",
+      "pinned_asset": "img_7110935fe16cb7c1",
+      "scenario": "single option; out of stock",
+      "option": "Test option",
+      "variants": [{ "sku": "DEMO-RNG-008-1", "value": "Single", "price": 88888, "stock": 0 }]
+    },
+    {
+      "catalog_id": "DEMO-EAR-002",
+      "category": "earrings",
+      "pinned_asset": "img_8549f1a210d25a02",
+      "scenario": "single option; quantity limit at 10",
+      "option": "Test option",
+      "variants": [{ "sku": "DEMO-EAR-002-1", "value": "Single", "price": 11111, "stock": 10 }]
+    },
+    {
+      "catalog_id": "DEMO-NCK-001",
+      "category": "necklaces",
+      "pinned_asset": "img_3c9c89031a864398",
+      "scenario": "two options; option B has a single unit (sold out after one order)",
+      "option": "Test option",
+      "variants": [
+        { "sku": "DEMO-NCK-001-A", "value": "A", "price": 22222, "stock": 3 },
+        { "sku": "DEMO-NCK-001-B", "value": "B", "price": 33333, "stock": 1 }
+      ]
+    },
+    {
+      "catalog_id": "DEMO-NCK-004",
+      "category": "necklaces",
+      "pinned_asset": "img_d9b02635124b5710",
+      "scenario": "single option; stock well above any requested quantity",
+      "option": "Test option",
+      "variants": [{ "sku": "DEMO-NCK-004-1", "value": "Single", "price": 8888, "stock": 100 }]
+    }
+  ]
+}

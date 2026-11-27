@@ -12,6 +12,9 @@
  *   npm run m2test -- fixtures     security-test fixtures (standard item, legacy-style variant) - test DB only
  *   npm run m2test -- security     cart security test suite against the test backend (127.0.0.1:9001) only
  *   npm run m2test -- hooks        workflow-level security hooks, called directly (test DB only)
+ *   npm run m2test -- standard <plan|apply|cleanup-plan|cleanup> [--reset-stock] [--accept-image-changes]
+ *                                  M2.3 standard demo products (5 approved), test DB only
+ *   npm run m2test -- standard-test  inventory / cart / image tests for those products
  *   npm run m2test -- backend      test backend on 127.0.0.1:9001
  *   npm run m2test -- storefront   test storefront on 127.0.0.1:3001
  *   npm run m2test -- verify       read-only comparison of the original and the test database
@@ -371,6 +374,49 @@ const commands = {
     process.exit(await run("node", args, ROOT, env));
   },
 
+  /**
+   * M2.3 standard demo products: `standard plan|apply|cleanup-plan|cleanup [--reset-stock] [--accept-image-changes]`.
+   * Validates the reviewed spec against the authoritative Demo Catalog and the image service,
+   * checks the test backend, then runs the guarded importer in the TEST database only.
+   */
+  async standard() {
+    const mode = process.argv[3];
+    const flags = new Set(process.argv.slice(4));
+    if (!["plan", "apply", "cleanup-plan", "cleanup"].includes(mode)) {
+      console.error("Usage: npm run m2test -- standard <plan | apply | cleanup-plan | cleanup> [--reset-stock] [--accept-image-changes]");
+      process.exit(2);
+    }
+    const s = await guardedDatabase();
+    const c = await testBackendChecks(s);
+    const input = await standardInput(s, c, { needImages: mode === "plan" || mode === "apply", acceptImageChanges: flags.has("--accept-image-changes") });
+    c.orExit();
+    input.resetStock = flags.has("--reset-stock");
+    const file = path.join(os.tmpdir(), `m2test-standard-${process.pid}.json`);
+    writeFileSync(file, JSON.stringify(input), { flag: "wx" });
+    try {
+      const env = childEnv({ ...s.test, M2TEST_STANDARD_MODE: mode, M2TEST_STANDARD_INPUT: file, M2TEST_WRITES: "allowed-by-launcher" });
+      process.exit(await run("npx", ["medusa", "exec", "./src/scripts/m2test-standard-catalog.ts"], BACKEND, env));
+    } finally {
+      rmSync(file, { force: true });
+    }
+  },
+
+  /** M2.3 inventory / cart / image tests for the standard demo products (test backend + test DB only). */
+  async "standard-test"() {
+    const s = await guardedDatabase();
+    const c = await testBackendChecks(s);
+    const input = await standardInput(s, c, { needImages: true, acceptImageChanges: false });
+    c.orExit();
+    const specFile = path.join(os.tmpdir(), `m2test-standard-expect-${process.pid}.json`);
+    writeFileSync(specFile, JSON.stringify(input), { flag: "wx" });
+    try {
+      const env = { ...process.env, M2TEST_DATABASE_URL: s.test.DATABASE_URL, M2TEST_PUBLISHABLE_KEY: s.sfTest.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY, M2TEST_STANDARD_EXPECT: specFile };
+      process.exit(await run("node", ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(ROOT, "scripts", "m2test-standard-products.test.mjs")], ROOT, env));
+    } finally {
+      rmSync(specFile, { force: true });
+    }
+  },
+
   async backend() {
     const { test } = await guardedDatabase();
     const env = childEnv(test);
@@ -431,6 +477,82 @@ const commands = {
     process.exit(cfg.passed && check.passed && iso.passed ? 0 : 1);
   },
 };
+
+/** The test backend must answer on 127.0.0.1:9001 with the TEST key, and the original backend must refuse that key. */
+async function testBackendChecks(s) {
+  const c = storefrontChecks(s);
+  const key = s.sfTest.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY;
+  const status = async (url, k) => {
+    try {
+      return (await fetch(url, { headers: { "x-publishable-api-key": k }, signal: AbortSignal.timeout(5000) })).status;
+    } catch {
+      return 0;
+    }
+  };
+  c.expect((await status(`http://127.0.0.1:${EXPECT.backendPort}/health`, key)) === 200, `test backend answers on 127.0.0.1:${EXPECT.backendPort}`);
+  c.expect((await status(`http://127.0.0.1:${EXPECT.backendPort}/store/regions`, key)) === 200, "test key is accepted by the test backend");
+  const orig = await status("http://localhost:9000/store/regions", key);
+  c.expect(orig === 401 || orig === 400 || orig === 0, "test key is refused by the original backend (:9000)", String(orig));
+  return c;
+}
+
+/** Merge the reviewed spec with the authoritative Demo Catalog; record every problem in `c`. */
+async function standardInput(s, c, { needImages, acceptImageChanges }) {
+  const spec = JSON.parse(readFileSync(path.join(ROOT, "scripts", "m2test-standard-products.json"), "utf8"));
+  c.expect(spec.schema === "thegemsutra.m2test-standard-products" && spec.schemaVersion === 1, "standard product spec schema v1");
+  const catDir = path.join(ROOT, "services", "image", ".demo-catalog");
+  let catalog = null;
+  try {
+    const { version } = JSON.parse(readFileSync(path.join(catDir, "current.json"), "utf8"));
+    catalog = JSON.parse(readFileSync(path.join(catDir, "versions", `${version}.json`), "utf8"));
+  } catch {
+    /* reported below */
+  }
+  c.expect(!!catalog && catalog.environment === "demo", "Demo Catalog (services/image/.demo-catalog) is available", catalog?.version ?? "missing - run catalog:import");
+  const imageBase = (s.test.IMAGE_SERVICE_URL ?? "").replace(/\/$/, "");
+  const products = [];
+  for (const p of spec.products ?? []) {
+    const entry = catalog?.products.find((x) => x.id === p.catalog_id);
+    if (!c.expect(!!entry, `${p.catalog_id} exists in the Demo Catalog`)) continue;
+    c.expect(entry.category === p.category, `${p.catalog_id} category matches the catalog (${entry.category})`, p.category);
+    const assetId = entry.images.find((i) => i.role === "primary")?.asset ?? entry.images[0]?.asset;
+    const asset = catalog.assets.find((a) => a.id === assetId);
+    const sameImage = assetId === p.pinned_asset;
+    if (!sameImage && acceptImageChanges) c.ok(`${p.catalog_id} image mapping changed and was accepted`, `${p.pinned_asset} -> ${assetId}`);
+    else c.expect(sameImage, `${p.catalog_id} image mapping unchanged (pinned ${p.pinned_asset})`, sameImage ? asset?.source : `catalog now maps ${assetId}; review, update the spec or pass --accept-image-changes`);
+    const files = ["card", "full"].every((v) => asset && existsSync(path.join(catDir, asset.variants[v])));
+    c.expect(files, `${p.catalog_id} image files exist`);
+    const full = `${imageBase}/catalog/img/${assetId}/full.webp?w=1200`;
+    const card = `${imageBase}/catalog/img/${assetId}/card.webp?w=600`;
+    if (needImages) {
+      for (const [label, url] of [["full", full], ["thumbnail", card]]) {
+        let st = 0;
+        let type = "";
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+          st = r.status;
+          type = r.headers.get("content-type") ?? "";
+          await r.arrayBuffer();
+        } catch {
+          /* status 0 */
+        }
+        c.expect(st === 200 && type === "image/webp", `${p.catalog_id} ${label} image served by the image service`, st === 200 ? type : `HTTP ${st} - is the image service running with DEMO_CATALOG_DIR?`);
+      }
+    }
+    products.push({
+      catalog_id: p.catalog_id,
+      title: entry.title,
+      handle: entry.slug,
+      category: spec.categories[p.category],
+      option: p.option,
+      scenario: p.scenario,
+      images: { full, card, asset: assetId, width: asset?.width ?? 0, height: asset?.height ?? 0 },
+      variants: p.variants,
+    });
+  }
+  c.expect(products.length === 5, "exactly the 5 approved products", String(products.length));
+  return { productType: spec.productType, resetStock: false, products };
+}
 
 function storefrontChecks({ sfTest, sfMain, test }) {
   const c = new Check("Test storefront settings (apps/storefront/.env.m2test)");
