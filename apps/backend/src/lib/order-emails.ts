@@ -1,4 +1,4 @@
-import { STAGE_INFO, formatMoney, type ProductionStage, type ProductionState } from "@jemsutra/design-engine";
+import { STAGE_INFO, formatMoney, stageCopy, type ProductionStage, type ProductionState } from "@jemsutra/design-engine";
 import type { ProductionOrder } from "./production";
 
 const STORE_URL = process.env.STORE_URL ?? "http://localhost:3000";
@@ -19,7 +19,8 @@ const esc = (s: unknown) =>
 
 /** Customer email for an order stage (order confirmation + each update). */
 export function renderStageEmail(order: ProductionOrder, stage: ProductionStage, prod: ProductionState) {
-  const info = STAGE_INFO[stage];
+  // Order-aware wording for "placed" (standard / personalised / mixed); other stages unchanged.
+  const info = { ...STAGE_INFO[stage], ...stageCopy(stage, order.items) };
   const subject = `${info.customerTitle} - Order #${order.display_id} | ${BRAND_NAME}`;
   const name = order.shipping_address?.first_name ?? "there";
   const trackUrl = `${STORE_URL}/order/${order.id}`;
@@ -34,7 +35,7 @@ export function renderStageEmail(order: ProductionOrder, stage: ProductionStage,
       return `
         <tr><td style="padding:16px 0;border-top:1px solid ${C.line}">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-            <td width="170" valign="top">${meta.image_url ? `<img src="${esc(meta.image_url)}" width="160" alt="" style="display:block;border:1px solid ${C.line};background:${C.tile}">` : ""}</td>
+            <td width="170" valign="top">${(meta.image_url ?? i.thumbnail) ? `<img src="${esc(meta.image_url ?? i.thumbnail ?? "")}" width="160" alt="" style="display:block;border:1px solid ${C.line};background:${C.tile}">` : ""}</td>
             <td valign="top">
               <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:17px">${esc(i.product_title ?? i.title)}</p>
               <table role="presentation" cellpadding="0" cellspacing="0">${rows}</table>

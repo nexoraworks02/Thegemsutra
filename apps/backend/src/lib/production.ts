@@ -25,7 +25,7 @@ export interface ProductionOrder {
   shipping_total: number;
   shipping_address?: { first_name?: string; last_name?: string; phone?: string; address_1?: string; address_2?: string; city?: string; province?: string; postal_code?: string } | null;
   shipping_methods?: { name: string }[];
-  items?: { id: string; title: string; product_title?: string; variant_title?: string; quantity: number; unit_price: number; metadata?: Record<string, unknown> | null }[];
+  items?: { id: string; title: string; product_title?: string; variant_title?: string; quantity: number; unit_price: number; thumbnail?: string | null; metadata?: Record<string, unknown> | null }[];
   payment_collections?: { payments?: { id: string; captured_at?: string | null; amount: number }[] }[];
 }
 
@@ -33,7 +33,7 @@ const ORDER_FIELDS = [
   "id", "display_id", "email", "created_at", "status", "currency_code", "metadata",
   "total", "item_total", "shipping_total",
   "shipping_address.*", "shipping_methods.name",
-  "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.unit_price", "items.metadata",
+  "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.unit_price", "items.thumbnail", "items.metadata",
   "payment_collections.payments.id", "payment_collections.payments.captured_at", "payment_collections.payments.amount",
 ];
 

@@ -61,3 +61,47 @@ describe("proxy", () => {
     expect(rewrittenTo(await proxy(req("http://localhost:3000/demo/catalog", { "x-forwarded-host": "thegemsutra.com" })))).toMatch(/_demo-not-found/);
   });
 });
+
+describe("proxy: client test catalog (/test)", () => {
+  it("passes the collection and existing product pages through in development, with noindex", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ products: [{ handle: "gs-ear-003", metadata: { client_catalog: true, test_only: true } }] })));
+    for (const u of ["http://localhost:3001/test/client", "http://127.0.0.1:3001/test/client/gs-ear-003"]) {
+      const res = await proxy(req(u));
+      expect(passedThrough(res), u).toBe(true);
+      expect(res.headers.get("x-robots-tag")).toMatch(/noindex/);
+    }
+  });
+
+  it("returns a genuine 404 for malformed handles and unknown /test paths, without any lookup", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    for (const u of ["/test", "/test/client/GS-EAR-003", "/test/client/..%2F..%2Fetc", "/test/client/gs-ear-003/x", "/test/other"]) {
+      expect(rewrittenTo(await proxy(req(`http://localhost:3001${u}`))), u).toMatch(/_demo-not-found$/);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("well-formed handles that are not labelled client test listings get a genuine 404", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ products: [] })));
+    expect(rewrittenTo(await proxy(req("http://localhost:3001/test/client/gs-ear-999")))).toMatch(/_demo-not-found$/);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ products: [{ handle: "gs-ear-003", metadata: { demo: true } }] })));
+    expect(rewrittenTo(await proxy(req("http://localhost:3001/test/client/gs-ear-003")))).toMatch(/_demo-not-found$/);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
+    expect(passedThrough(await proxy(req("http://localhost:3001/test/client/gs-ear-003"))), "unreachable backend: page explains").toBe(true);
+  });
+
+  it("production: 404 without the local flag, and 404 for a public host even with it", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(rewrittenTo(await proxy(req("http://localhost:3000/test/client")))).toMatch(/_demo-not-found$/);
+    vi.stubEnv("ENABLE_CLIENT_TEST_CATALOG", "true");
+    expect(rewrittenTo(await proxy(req("http://shop.example.com/test/client")))).toMatch(/_demo-not-found$/);
+    expect(rewrittenTo(await proxy(req("http://localhost:3000/test/client", { "x-forwarded-host": "shop.example.com" })))).toMatch(/_demo-not-found$/);
+    expect(passedThrough(await proxy(req("http://localhost:3000/test/client")))).toBe(true);
+  });
+
+  it("the demo flag does not open the client test pages (separate switches)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ENABLE_DEMO_CATALOG", "true");
+    expect(rewrittenTo(await proxy(req("http://localhost:3000/test/client")))).toMatch(/_demo-not-found$/);
+  });
+});

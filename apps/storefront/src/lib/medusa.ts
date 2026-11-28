@@ -55,6 +55,9 @@ export interface StoreLineItem {
   unit_price: number;
   total?: number;
   thumbnail?: string | null;
+  variant_id?: string | null;
+  variant_sku?: string | null;
+  product_handle?: string | null;
   metadata?: {
     style_code?: string;
     design?: import("@jemsutra/design-engine").DesignConfig;

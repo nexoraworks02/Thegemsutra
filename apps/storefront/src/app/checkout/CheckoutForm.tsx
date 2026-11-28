@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@jemsutra/design-engine";
+import { isPersonalisedLine } from "@/app/cart/CartView";
+import { TestOnlyTag } from "@/components/shop/TestOnlyTag";
 import { useCart } from "@/lib/cart";
-import { store, type StoreCart, type StoreShippingOption } from "@/lib/medusa";
+import { isClientTestLine } from "@/lib/client-guard";
+import { StoreError, store, type StoreCart, type StoreShippingOption } from "@/lib/medusa";
 
 const PROVINCES = [
   "Punjab",
@@ -38,7 +41,8 @@ const PK_PHONE = /^(\+92|0092|0)3\d{9}$/;
 
 export function CheckoutForm() {
   const router = useRouter();
-  const { cart, ready, reset } = useCart();
+  const { cart, ready, reset, refresh } = useCart();
+  const submitting = useRef(false);
   const [form, setForm] = useState<Form>(EMPTY);
   const [options, setOptions] = useState<StoreShippingOption[]>([]);
   const [optionId, setOptionId] = useState<string>("");
@@ -88,12 +92,14 @@ export function CheckoutForm() {
 
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return; // no duplicate orders from double clicks
     setFailure(null);
     if (!validate()) return;
     if (!optionId) {
       setFailure("Please choose a delivery option.");
       return;
     }
+    submitting.current = true;
     setPlacing(true);
     try {
       const address = {
@@ -125,7 +131,15 @@ export function CheckoutForm() {
       reset();
       router.push(`/order/${result.order.id}`);
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : "Your order could not be placed. Please try again.");
+      const msg = err instanceof Error ? err.message : "";
+      // Stock can change while the shopper fills in the form: show it plainly and reload the bag.
+      if (/inventory|stock|quantity/i.test(msg) || (err instanceof StoreError && err.status === 409)) {
+        setFailure("Some items in your bag are no longer available in the quantity you chose. Please review your bag and try again.");
+      } else {
+        setFailure(msg || "Your order could not be placed. Please try again.");
+      }
+      await refresh().catch(() => null);
+      submitting.current = false;
       setPlacing(false);
     }
   };
@@ -209,17 +223,26 @@ export function CheckoutForm() {
       <aside className="border border-line bg-paper shadow-soft p-5 h-fit lg:sticky lg:top-32">
         <h2 className="eyebrow text-brand">Your order</h2>
         <ul className="mt-4 space-y-4">
-          {cart.items.map((i) => (
-            <li key={i.id} className="flex gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- rendered by the image service */}
-              <img src={i.metadata?.image_url ?? i.thumbnail ?? ""} alt="" className="h-14 w-20 object-cover tile" />
-              <div className="flex-1 text-sm">
-                <p className="font-serif">{i.product_title ?? i.title}</p>
-                <p className="text-xs text-muted">{i.metadata?.design_summary?.find(([k]) => k === "Metal")?.[1] ?? i.variant_title}</p>
-              </div>
-              <p className="text-sm whitespace-nowrap">{formatMoney(i.unit_price * i.quantity)}</p>
-            </li>
-          ))}
+          {cart.items.map((i) => {
+            const personalised = isPersonalisedLine(i);
+            const detail = personalised
+              ? i.metadata?.design_summary?.find(([k]) => k === "Metal")?.[1] ?? i.variant_title
+              : i.variant_title && !/^Test option /.test(i.variant_title) ? i.variant_title : null;
+            return (
+              <li key={i.id} className="flex gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- rendered by the image service */}
+                <img src={i.metadata?.image_url ?? i.thumbnail ?? ""} alt="" className={`h-14 tile shrink-0 ${personalised ? "w-20 object-cover" : "w-14 object-contain bg-paper"}`} />
+                <div className="flex-1 min-w-0 text-sm">
+                  <p className="font-serif break-words">{i.product_title ?? i.title}</p>
+                  <p className="text-xs text-muted">
+                    {detail ? `${detail} · ` : ""}Qty {i.quantity}
+                  </p>
+                  {isClientTestLine(i) && <TestOnlyTag className="mt-1" />}
+                </div>
+                <p className="text-sm whitespace-nowrap">{formatMoney(i.unit_price * i.quantity)}</p>
+              </li>
+            );
+          })}
         </ul>
         <dl className="mt-5 space-y-2 text-sm border-t border-line pt-4">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatMoney(itemsTotal)}</dd></div>

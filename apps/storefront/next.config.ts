@@ -16,12 +16,15 @@ export default function config(phase: string): NextConfig {
   // DEMO catalog pages (`page.demo.tsx`, `layout.demo.tsx` under /demo): temporary test
   // products. Same rule, separate switch: absent from a normal production build.
   const demoCatalog = isDev || process.env.ENABLE_DEMO_CATALOG === "true";
-  // The demo catalog is for local machines only: a deployment build with the flag fails
-  // instead of shipping demo pages (a stray variable can't expose them).
-  if (!isDev && process.env.ENABLE_DEMO_CATALOG === "true") {
-    const platform = DEPLOY_PLATFORM_VARS.find((v) => process.env[v]);
-    if (platform) {
-      throw new Error(`ENABLE_DEMO_CATALOG=true is for local builds only; refusing to build on a hosting platform (${platform} is set). Remove the variable.`);
+  // CLIENT TEST catalog pages (`page.client.tsx` under /test/client): the first real client products from
+  // the isolated M2 test database, with synthetic prices. Same rule, separate switch, local builds only.
+  const clientTestCatalog = isDev || process.env.ENABLE_CLIENT_TEST_CATALOG === "true";
+  // Both are for local machines only: a deployment build with either flag fails instead of
+  // shipping those pages (a stray variable can't expose them).
+  for (const flag of ["ENABLE_DEMO_CATALOG", "ENABLE_CLIENT_TEST_CATALOG"]) {
+    if (!isDev && process.env[flag] === "true") {
+      const platform = DEPLOY_PLATFORM_VARS.find((v) => process.env[v]);
+      if (platform) throw new Error(`${flag}=true is for local builds only; refusing to build on a hosting platform (${platform} is set). Remove the variable.`);
     }
   }
   const imageOrigin = new URL(process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:4100").origin;
@@ -31,7 +34,7 @@ export default function config(phase: string): NextConfig {
   if (!/^\.next(-[a-z0-9]+)?$/.test(distDir)) throw new Error(`NEXT_DIST_DIR must be ".next" or ".next-<name>", got "${distDir}".`);
   return {
     distDir,
-    pageExtensions: [...(devPages ? ["dev.tsx"] : []), ...(demoCatalog ? ["demo.tsx"] : []), "tsx", "ts", "jsx", "js"],
+    pageExtensions: [...(devPages ? ["dev.tsx"] : []), ...(demoCatalog ? ["demo.tsx"] : []), ...(clientTestCatalog ? ["client.tsx"] : []), "tsx", "ts", "jsx", "js"],
     async headers() {
       const rules = [];
       // MediaPipe Tasks Vision always sends usage metrics to Google (odml.pa.googleapis.com)
@@ -45,6 +48,9 @@ export default function config(phase: string): NextConfig {
       }
       if (demoCatalog) {
         rules.push({ source: "/demo/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] });
+      }
+      if (clientTestCatalog) {
+        rules.push({ source: "/test/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] });
       }
       return rules;
     },

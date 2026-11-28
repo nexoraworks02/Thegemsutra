@@ -8,6 +8,9 @@ import { store, type StoreCart } from "./medusa";
  * Bag backed by the Medusa cart. The browser only keeps the cart id.
  * Designs are added through POST /store/designs/:style/cart-items, which
  * prices them on the server (the browser never sets a price).
+ * Standard products are added through Medusa's standard line-item routes with only a
+ * variant id and a quantity; the backend prices them and enforces stock (M2.2 guards
+ * refuse personalised variants and any client metadata there).
  */
 const CART_KEY = "jemsutra:cart_id";
 const LEGACY_KEY = "jemsutra:cart:v1"; // old browser-only bag, migrated once
@@ -17,6 +20,10 @@ interface CartState {
   ready: boolean;
   count: number;
   addDesign: (styleCode: string, config: DesignConfig, replaceLineId?: string) => Promise<void>;
+  /** Standard product: variant + quantity only. Throws StoreError (e.g. not enough stock). */
+  addVariant: (variantId: string, quantity: number) => Promise<StoreCart>;
+  /** Standard line quantity. Throws StoreError (e.g. not enough stock). */
+  updateQuantity: (lineId: string, quantity: number) => Promise<void>;
   removeLine: (lineId: string) => Promise<void>;
   /** Re-load from the server (after checkout steps) */
   refresh: () => Promise<StoreCart | null>;
@@ -92,6 +99,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [ensureCart],
   );
 
+  const addVariant = useCallback(
+    async (variantId: string, quantity: number) => {
+      const c = await ensureCart();
+      let fresh: StoreCart | null = null;
+      try {
+        await store(`/store/carts/${c.id}/line-items`, { body: { variant_id: variantId, quantity } });
+      } finally {
+        // Success or refusal: show what the server now holds (handles stale availability too).
+        fresh = await fetchCart(c.id);
+        setCart(fresh);
+      }
+      return fresh ?? c;
+    },
+    [ensureCart],
+  );
+
+  const updateQuantity = useCallback(
+    async (lineId: string, quantity: number) => {
+      if (!cart) return;
+      try {
+        await store(`/store/carts/${cart.id}/line-items/${lineId}`, { body: { quantity } });
+      } finally {
+        setCart(await fetchCart(cart.id));
+      }
+    },
+    [cart],
+  );
+
   const removeLine = useCallback(
     async (lineId: string) => {
       if (!cart) return;
@@ -133,11 +168,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       ready,
       count: cart?.items?.reduce((n, i) => n + i.quantity, 0) ?? 0,
       addDesign,
+      addVariant,
+      updateQuantity,
       removeLine,
       refresh,
       reset,
     }),
-    [cart, ready, addDesign, removeLine, refresh, reset],
+    [cart, ready, addDesign, addVariant, updateQuantity, removeLine, refresh, reset],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -62,6 +62,44 @@ export function isStage(v: unknown): v is ProductionStage {
   return typeof v === "string" && (PRODUCTION_STAGES as readonly string[]).includes(v);
 }
 
+export type OrderMix = "standard" | "personalised" | "mixed";
+type OrderLineLike = { metadata?: Record<string, unknown> | null };
+
+/**
+ * What kind of order this is, from its lines. A personalised line carries the server-written
+ * `style_code` metadata (set only by the designer route); every other line is standard jewelry.
+ */
+export function orderMix(items: OrderLineLike[] | null | undefined): OrderMix {
+  const list = items ?? [];
+  const personalised = list.filter((i) => typeof i.metadata?.style_code === "string" && i.metadata.style_code !== "").length;
+  if (personalised === 0) return "standard";
+  return personalised === list.length ? "personalised" : "mixed";
+}
+
+/**
+ * Order-confirmation wording ("placed" stage) that matches what was ordered. Personalised-only
+ * orders keep STAGE_INFO.placed unchanged; standard and mixed orders get accurate wording instead
+ * of "your design".
+ */
+export function placedCopy(mix: OrderMix): { customerTitle: string; customerMessage: string } {
+  const { customerTitle } = STAGE_INFO.placed;
+  if (mix === "personalised") return { customerTitle, customerMessage: STAGE_INFO.placed.customerMessage };
+  if (mix === "mixed") {
+    return {
+      customerTitle,
+      customerMessage:
+        "Thank you! Your personalised pieces have been sent to our workshop, and we are preparing the rest of your order. We'll let you know as soon as everything is on its way.",
+    };
+  }
+  return { customerTitle, customerMessage: "Thank you! We are preparing your jewelry for delivery. We'll let you know as soon as it's on its way." };
+}
+
+/** Customer title + message for a stage, with order-aware wording for "placed". */
+export function stageCopy(stage: ProductionStage, items?: OrderLineLike[] | null): { customerTitle: string; customerMessage: string } {
+  if (stage === "placed" && items) return placedCopy(orderMix(items));
+  return { customerTitle: STAGE_INFO[stage].customerTitle, customerMessage: STAGE_INFO[stage].customerMessage };
+}
+
 /** Read production state from order metadata; orders without it are "placed". */
 export function readProduction(metadata: Record<string, unknown> | null | undefined, placedAt?: string | Date): ProductionState {
   const raw = (metadata?.production ?? null) as Partial<ProductionState> | null;

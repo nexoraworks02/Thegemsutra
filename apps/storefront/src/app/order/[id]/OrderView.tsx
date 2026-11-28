@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PRODUCTION_STAGES, STAGE_INFO, formatMoney, readProduction, type ProductionState } from "@jemsutra/design-engine";
+import { PRODUCTION_STAGES, STAGE_INFO, formatMoney, readProduction, stageCopy, type ProductionState } from "@jemsutra/design-engine";
 import { store, type StoreOrder } from "@/lib/medusa";
 import { CartLine } from "@/app/cart/CartView";
 
@@ -48,7 +48,7 @@ export function OrderView({ id }: { id: string }) {
       <section className="mt-8 border border-line bg-paper shadow-soft p-5" aria-label="Order progress">
         <p className="eyebrow text-brand">{STAGE_INFO[prod.stage].label}</p>
         <p className="mt-1 font-serif text-xl">{STAGE_INFO[prod.stage].customerTitle}</p>
-        <p className="mt-1 text-sm text-muted">{STAGE_INFO[prod.stage].customerMessage}</p>
+        <p className="mt-1 text-sm text-muted">{stageCopy(prod.stage, order.items).customerMessage}</p>
         {prod.stage === "shipped" && prod.tracking_number && (
           <p className="mt-3 text-sm">Courier: <b>{prod.courier}</b> · Tracking number: <b>{prod.tracking_number}</b></p>
         )}
