@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "assets:check": "tsx scripts/check-necklace-assets.ts",
-    "catalog:import": "tsx scripts/catalog-import.ts"
+    "catalog:import": "tsx scripts/catalog-import.ts",
+    "client-catalog": "tsx scripts/client-catalog.ts"
   },
   "dependencies": {
     "@fontsource/great-vibes": "^5.1.0",
