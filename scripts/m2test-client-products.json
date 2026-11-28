@@ -1,0 +1,18 @@
+{
+  "schema": "thegemsutra.m2test-client-products",
+  "schemaVersion": 1,
+  "note": "First 8 real client products for the isolated M2 test environment ONLY. Titles and images come from the active client catalog manifest in the private asset vault (never stored here). Each product: one neutral test variant, a synthetic repeated-digit PKR price and a test stock level. Nothing here states metal, purity, stones, size, weight, dimensions or authenticity. The two pinned photo ids per product (content-derived, from the C1 manifest) must match the manifest gallery exactly, in order: product shot, then model shot.",
+  "productType": "Client standard jewelry (test)",
+  "categories": { "earrings": "Earrings", "necklaces": "Necklaces" },
+  "option": { "title": "Test option", "value": "Standard" },
+  "products": [
+    { "gs_id": "GS-EAR-003", "pinned_gallery": ["ph_8299ea7a376c2c64", "ph_c468668a1f7a14b6"], "price": 11111, "stock": 5, "scenario": "basic add / update" },
+    { "gs_id": "GS-EAR-004", "pinned_gallery": ["ph_1875a18f4e74a1c7", "ph_2b23db44ad9d2c98"], "price": 22222, "stock": 3, "scenario": "quantity limit at stock 3" },
+    { "gs_id": "GS-EAR-007", "pinned_gallery": ["ph_08c6f7ddf6379e56", "ph_9b51cd2bbbf069cf"], "price": 33333, "stock": 10, "scenario": "mixed cart with a personalised ring" },
+    { "gs_id": "GS-EAR-008", "pinned_gallery": ["ph_a0af44ea9fb68521", "ph_464c72f9494ff949"], "price": 44444, "stock": 2, "scenario": "low stock" },
+    { "gs_id": "GS-EAR-013", "pinned_gallery": ["ph_94ff9029f977877c", "ph_52cbd8deb79b997d"], "price": 55555, "stock": 4, "scenario": "multi-product cart" },
+    { "gs_id": "GS-EAR-014", "pinned_gallery": ["ph_d73c421b824dffe6", "ph_1fbc697f8b808cad"], "price": 66666, "stock": 6, "scenario": "multi-product cart" },
+    { "gs_id": "GS-EAR-016", "pinned_gallery": ["ph_b747de20eda42df2", "ph_395edc80c725ed46"], "price": 77777, "stock": 1, "scenario": "single unit: sells out at checkout" },
+    { "gs_id": "GS-NCK-001", "pinned_gallery": ["ph_df1ada9f103bcfd9", "ph_23407f723bfd26c0"], "price": 99999, "stock": 8, "scenario": "necklace category" }
+  ]
+}

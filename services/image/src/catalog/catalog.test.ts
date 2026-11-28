@@ -255,7 +255,7 @@ describe("routes", () => {
   it("serves the active catalog and only its product images", async () => {
     const f = await fixture();
     await run(f);
-    const app = catalogRoutes(f.out);
+    const app = catalogRoutes(f.out, { peerAddress: () => "127.0.0.1" });
     const idx = await app.request("/index.json");
     expect(idx.status).toBe(200);
     expect(idx.headers.get("x-robots-tag")).toMatch(/noindex/);

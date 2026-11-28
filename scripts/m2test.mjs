@@ -15,6 +15,9 @@
  *   npm run m2test -- standard <plan|apply|cleanup-plan|cleanup> [--reset-stock] [--accept-image-changes]
  *                                  M2.3 standard demo products (5 approved), test DB only
  *   npm run m2test -- standard-test  inventory / cart / image tests for those products
+ *   npm run m2test -- client <plan|apply|cleanup-plan|cleanup> [--reset-stock] [--accept-image-changes]
+ *                                  first 8 real client products (test listings), test DB only
+ *   npm run m2test -- client-test  gallery / price / stock / cart tests for those products
  *   npm run m2test -- backend      test backend on 127.0.0.1:9001
  *   npm run m2test -- storefront   test storefront on 127.0.0.1:3001
  *   npm run m2test -- verify       read-only comparison of the original and the test database
@@ -30,7 +33,7 @@
  * Any failed check stops the command before it runs.
  */
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -417,6 +420,49 @@ const commands = {
     }
   },
 
+  /**
+   * First 8 real client products: `client plan|apply|cleanup-plan|cleanup [--reset-stock] [--accept-image-changes]`.
+   * Verifies the spec against the ACTIVE client catalog manifest (private vault) and the local image
+   * route, checks the test backend, then runs the guarded importer in the TEST database only.
+   */
+  async client() {
+    const mode = process.argv[3];
+    const flags = new Set(process.argv.slice(4));
+    if (!["plan", "apply", "cleanup-plan", "cleanup"].includes(mode)) {
+      console.error("Usage: npm run m2test -- client <plan | apply | cleanup-plan | cleanup> [--reset-stock] [--accept-image-changes]");
+      process.exit(2);
+    }
+    const s = await guardedDatabase();
+    const c = await testBackendChecks(s);
+    const input = await clientInput(s, c, { needImages: mode === "plan" || mode === "apply", acceptImageChanges: flags.has("--accept-image-changes") });
+    c.orExit();
+    input.resetStock = flags.has("--reset-stock");
+    const file = path.join(os.tmpdir(), `m2test-client-${process.pid}.json`);
+    writeFileSync(file, JSON.stringify(input), { flag: "wx" });
+    try {
+      const env = childEnv({ ...s.test, M2TEST_CLIENT_MODE: mode, M2TEST_CLIENT_INPUT: file, M2TEST_WRITES: "allowed-by-launcher" });
+      process.exit(await run("npx", ["medusa", "exec", "./src/scripts/m2test-client-catalog.ts"], BACKEND, env));
+    } finally {
+      rmSync(file, { force: true });
+    }
+  },
+
+  /** Gallery / price / stock / cart tests for the 8 client products (test backend + test DB only). */
+  async "client-test"() {
+    const s = await guardedDatabase();
+    const c = await testBackendChecks(s);
+    const input = await clientInput(s, c, { needImages: true, acceptImageChanges: false });
+    c.orExit();
+    const specFile = path.join(os.tmpdir(), `m2test-client-expect-${process.pid}.json`);
+    writeFileSync(specFile, JSON.stringify(input), { flag: "wx" });
+    try {
+      const env = { ...process.env, M2TEST_DATABASE_URL: s.test.DATABASE_URL, M2TEST_PUBLISHABLE_KEY: s.sfTest.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY, M2TEST_CLIENT_EXPECT: specFile };
+      process.exit(await run("node", ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(ROOT, "scripts", "m2test-client-products.test.mjs")], ROOT, env));
+    } finally {
+      rmSync(specFile, { force: true });
+    }
+  },
+
   async backend() {
     const { test } = await guardedDatabase();
     const env = childEnv(test);
@@ -552,6 +598,89 @@ async function standardInput(s, c, { needImages, acceptImageChanges }) {
   }
   c.expect(products.length === 5, "exactly the 5 approved products", String(products.length));
   return { productType: spec.productType, resetStock: false, products };
+}
+
+/**
+ * Merge the reviewed client spec with the ACTIVE client catalog manifest; record every problem in `c`.
+ * The vault path comes from CLIENT_CATALOG_DIR (environment or services/image/.env); it must carry the
+ * vault marker and lie outside this repository. Titles and galleries come from the manifest only.
+ */
+async function clientInput(s, c, { needImages, acceptImageChanges }) {
+  const spec = JSON.parse(readFileSync(path.join(ROOT, "scripts", "m2test-client-products.json"), "utf8"));
+  c.expect(spec.schema === "thegemsutra.m2test-client-products" && spec.schemaVersion === 1, "client product spec schema v1");
+  const imageEnv = path.join(ROOT, "services", "image", ".env");
+  const vault = (process.env.CLIENT_CATALOG_DIR || (existsSync(imageEnv) ? parseEnv(imageEnv).CLIENT_CATALOG_DIR : "") || "").trim();
+  const vaultOk = !!vault && existsSync(path.join(vault, ".thegemsutra-client-vault"));
+  c.expect(vaultOk, "client asset vault found (CLIENT_CATALOG_DIR, marker present)", vaultOk ? "" : "set CLIENT_CATALOG_DIR");
+  const rel = vaultOk ? path.relative(ROOT, path.resolve(vault)) : "";
+  c.expect(vaultOk && (rel.startsWith("..") || path.isAbsolute(rel)), "vault is outside the repository");
+  let manifest = null;
+  try {
+    const { version } = JSON.parse(readFileSync(path.join(vault, "current.json"), "utf8"));
+    manifest = JSON.parse(readFileSync(path.join(vault, "manifests", `${version}.json`), "utf8"));
+  } catch {
+    /* reported below */
+  }
+  c.expect(manifest?.schema === "thegemsutra.client-catalog-manifest", "active client catalog manifest readable", manifest?.version ?? "missing");
+  const imageBase = (s.test.IMAGE_SERVICE_URL ?? "").replace(/\/$/, "");
+  const products = [];
+  for (const p of spec.products ?? []) {
+    const m = manifest?.products.find((x) => x.id === p.gs_id);
+    if (!c.expect(!!m, `${p.gs_id} exists in the manifest`)) continue;
+    c.expect(!m.retired, `${p.gs_id} is not retired`);
+    c.expect(m.firstBatch === true, `${p.gs_id} is a reviewed first-batch product`);
+    const category = spec.categories[m.category];
+    c.expect(!!category, `${p.gs_id} category ${m.category} is mapped`);
+    const photos = m.gallery.map((g) => g.photo);
+    const same = JSON.stringify(photos) === JSON.stringify(p.pinned_gallery);
+    if (!same && acceptImageChanges) c.ok(`${p.gs_id} gallery changed and was accepted`, `${p.pinned_gallery} -> ${photos}`);
+    else c.expect(same, `${p.gs_id} gallery = pinned photos, in order`, same ? photos.join(", ") : `manifest now has ${photos}; review, update the spec or pass --accept-image-changes`);
+    c.expect(m.gallery.length === 2 && m.gallery[0].role === "product-shot" && m.gallery[1].role === "model-shot", `${p.gs_id} gallery is product shot then model shot`);
+    const gallery = [];
+    let thumbnail = "";
+    for (const [i, g] of m.gallery.entries()) {
+      const ph = manifest.photos.find((x) => x.id === g.photo);
+      const webp = (ph?.derivatives ?? []).filter((d) => d.format === "webp").sort((a, b) => a.width - b.width);
+      const full = [...webp].reverse().find((d) => d.width <= 1200) ?? webp[0];
+      const thumb = [...webp].reverse().find((d) => d.width <= 800) ?? webp[0];
+      if (!c.expect(!!full && !!thumb, `${p.gs_id} photo ${g.photo} has WebP derivatives`)) continue;
+      const url = (d) => `${imageBase}/client-catalog/img/${g.photo}/${path.basename(d.file)}`;
+      gallery.push({ photo: g.photo, role: g.role, url: url(full), width: full.width, height: full.height, sha256: full.sha256, source_width: ph.width, source_height: ph.height });
+      if (i === 0) thumbnail = url(thumb);
+      if (needImages) {
+        for (const [label, d] of [["gallery", full], ...(i === 0 ? [["thumbnail", thumb]] : [])]) {
+          let st = 0;
+          let type = "";
+          let hash = "";
+          try {
+            const r = await fetch(url(d), { signal: AbortSignal.timeout(8000) });
+            st = r.status;
+            type = r.headers.get("content-type") ?? "";
+            hash = createHash("sha256").update(Buffer.from(await r.arrayBuffer())).digest("hex");
+          } catch {
+            /* status 0 */
+          }
+          c.expect(st === 200 && type === "image/webp" && hash === d.sha256, `${p.gs_id} ${label} image ${i + 1} served with the manifest checksum`, st === 200 ? type : `HTTP ${st} - is the image service running with CLIENT_CATALOG_DIR?`);
+        }
+      }
+    }
+    products.push({
+      gs_id: p.gs_id,
+      title: m.title.value,
+      title_status: m.title.status,
+      handle: p.gs_id.toLowerCase(),
+      category,
+      sku: `${p.gs_id}-T1`,
+      price: p.price,
+      stock: p.stock,
+      scenario: p.scenario,
+      manifest_version: manifest.version,
+      gallery,
+      thumbnail,
+    });
+  }
+  c.expect(products.length === 8, "exactly the 8 reviewed client products", String(products.length));
+  return { productType: spec.productType, option: spec.option, resetStock: false, products };
 }
 
 function storefrontChecks({ sfTest, sfMain, test }) {

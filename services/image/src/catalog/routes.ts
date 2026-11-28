@@ -9,7 +9,8 @@
  * - DEMO_CATALOG_DIR is set (and in production ENABLE_DEMO_CATALOG=true as well);
  * - that folder carries the importer's marker file (so it can't be pointed at an
  *   arbitrary folder);
- * - the request is addressed to a loopback host (localhost / 127.0.0.1 / ::1).
+ * - the TCP peer is a loopback address AND the request is addressed to a loopback host
+ *   (localhost / 127.0.0.1 / ::1) - the Host header alone can be forged.
  * Only images of products in the ACTIVE catalog version are served. Asset ids and
  * variants are matched against fixed patterns and looked up in the catalog, so no
  * request can build a file path; responses never contain paths or error details.
@@ -22,11 +23,11 @@ import sharp from "sharp";
 import { isCatalogFolder, readCatalog } from "./import";
 import { toPublic } from "./schema";
 import { closestWidth } from "../render";
+import { isLoopbackRequest, socketPeer, type PeerFn } from "../loopback";
 
 const ASSET_RE = /^img_[0-9a-f]{16}$/;
 const SLUG_RE = /^demo-(rng|ear|nck|set)-\d{3}(-[a-z0-9]+)*$/;
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow" };
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 export function demoCatalogEnabled(env: NodeJS.ProcessEnv = process.env): string | null {
   const dir = env.DEMO_CATALOG_DIR?.trim();
@@ -35,7 +36,7 @@ export function demoCatalogEnabled(env: NodeJS.ProcessEnv = process.env): string
   return path.resolve(dir);
 }
 
-export function catalogRoutes(dir: string | null): Hono {
+export function catalogRoutes(dir: string | null, opts: { peerAddress?: PeerFn } = {}): Hono {
   const app = new Hono();
   const notFound = () => new Response("Not found", { status: 404, headers: { ...NOINDEX, "Content-Type": "text/plain" } });
   if (!dir) {
@@ -43,15 +44,10 @@ export function catalogRoutes(dir: string | null): Hono {
     return app;
   }
 
-  // Gate every request: loopback host + a folder created by the importer.
+  // Gate every request: loopback peer + loopback host + a folder created by the importer.
+  const peer = opts.peerAddress ?? socketPeer;
   app.use("*", async (c, next) => {
-    let host = "";
-    try {
-      host = new URL(c.req.url).hostname.toLowerCase();
-    } catch {
-      return notFound();
-    }
-    if (!LOOPBACK.has(host) || !isCatalogFolder(dir)) return notFound();
+    if (!isLoopbackRequest(c, peer) || !isCatalogFolder(dir)) return notFound();
     await next();
   });
 

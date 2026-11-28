@@ -190,7 +190,7 @@ describe("routes: isolation and path safety", () => {
   async function served() {
     const f = await basic();
     await runImport({ sources: [f.A], overridesPath: overrides(f.root, [product()]), outDir: f.out });
-    return { f, app: catalogRoutes(f.out), asset: readCatalog(f.out)!.products[0]!.images[0]!.asset, slug: readCatalog(f.out)!.products[0]!.slug };
+    return { f, app: catalogRoutes(f.out, { peerAddress: () => "127.0.0.1" }), asset: readCatalog(f.out)!.products[0]!.images[0]!.asset, slug: readCatalog(f.out)!.products[0]!.slug };
   }
 
   it("answers only for loopback hosts", async () => {
@@ -201,10 +201,22 @@ describe("routes: isolation and path safety", () => {
     expect((await app.request("http://192.168.1.20/index.json")).status).toBe(404);
   });
 
+  it("checks the real socket peer, not only the Host header (forged Host from the network is refused)", async () => {
+    const { f, asset } = await served();
+    for (const peer of ["192.168.1.20", "10.0.0.5", "::ffff:192.168.1.20", undefined]) {
+      const app = catalogRoutes(f.out, { peerAddress: () => peer });
+      expect((await app.request("http://127.0.0.1/index.json")).status, String(peer)).toBe(404);
+      expect((await app.request(`http://localhost/img/${asset}/card.webp`)).status, String(peer)).toBe(404);
+    }
+    expect((await catalogRoutes(f.out).request("http://127.0.0.1/index.json")).status, "no socket info").toBe(404);
+    expect((await catalogRoutes(f.out, { peerAddress: () => "::1" }).request("http://127.0.0.1/index.json")).status).toBe(200);
+    expect((await catalogRoutes(f.out, { peerAddress: () => "::ffff:127.0.0.1" }).request("http://localhost/index.json")).status).toBe(200);
+  });
+
   it("refuses to serve a folder that was not created by the importer", async () => {
     const { f } = await served();
     rmSync(path.join(f.out, OUTPUT_MARKER));
-    expect((await catalogRoutes(f.out).request("/index.json")).status).toBe(404);
+    expect((await catalogRoutes(f.out, { peerAddress: () => "127.0.0.1" }).request("/index.json")).status).toBe(404);
   });
 
   it("existence check returns only a status", async () => {

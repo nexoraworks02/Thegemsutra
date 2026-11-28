@@ -216,3 +216,29 @@ Writes to the TEST database only:
 - `replace_line_id` from another cart → refused;
 - checkout re-validation rejects a tampered personalised line;
 - emails land only in `.outbox-m2test`, addressed to `@example.test`.
+
+## First 8 real client products (test environment only)
+
+Eight reviewed client products (C1 first batch) as native Medusa standard products, defined in
+`scripts/m2test-client-products.json` (GS ids, pinned gallery photo ids, synthetic PKR prices,
+test stock - no titles, no client file names). Titles and the two-photo galleries come from the
+ACTIVE manifest of the private client asset vault (`CLIENT_CATALOG_DIR`, outside the repo; set it
+in the environment or in the git-ignored `services/image/.env`).
+
+```bash
+npm run m2test -- client plan                  # dry run: verifies manifest, pins and live images
+npm run m2test -- client apply [--reset-stock] # create/update the 8; idempotent
+npm run m2test -- client cleanup-plan          # dry run (refuses while carts/orders reference them)
+npm run m2test -- client cleanup
+npm run m2test -- client-test                  # 17 tests: labels, galleries, prices, stock, carts, security
+```
+
+Each product: handle = lower-case GS id, one variant `<GS id>-T1` ("Test option: Standard"),
+metadata `{kind: "standard", client_catalog: true, test_only: true, gs_id, manifest_version,
+gallery_photos, title_status, specifications_status: "unconfirmed", publication_status:
+"not-approved", price_status: "synthetic-test"}`, description "... Not for sale ...". No material,
+stone, size, weight or dimension fields. Images: WebP derivatives served by the image service at
+`/client-catalog/img/<photoId>/<w><width>-<hash>.webp` - manifest-listed derivatives only, loopback
+peers only (socket address, not just the Host header), never originals, disabled when
+`NODE_ENV=production`. The importer refuses if the manifest gallery differs from the pinned photo
+ids (unless `--accept-image-changes`), and never touches DEMO, JS0001-JS0003, JSN900 or fixtures.

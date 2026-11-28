@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { artworkKindFromViews, configFromQuery, configToQuery } from "@jemsutra/design-engine";
 import { catalogRoutes, demoCatalogEnabled } from "./catalog/routes";
+import { clientCatalogEnabled, clientCatalogRoutes } from "./client-catalog/routes";
 import { getDesign } from "./designs";
 import { defaultDrop } from "./necklace";
 import { RenderError, closestWidth, loadManifest, renderDesign, renderStone } from "./render";
@@ -118,8 +119,13 @@ app.get("/stones/:shape/:file", async (c) => {
 const demoCatalogDir = demoCatalogEnabled();
 app.route("/catalog", catalogRoutes(demoCatalogDir));
 
+// Client catalog derivatives (local development/testing only): off unless CLIENT_CATALOG_DIR is set, never in production.
+const clientCatalogDir = clientCatalogEnabled();
+app.route("/client-catalog", clientCatalogRoutes(clientCatalogDir));
+
 const port = Number(process.env.PORT ?? 4100);
 serve({ fetch: app.fetch, port }, () => {
   console.log(`Image service on http://localhost:${port}`);
   if (demoCatalogDir) console.log(`DEMO catalog enabled from ${demoCatalogDir} (development only - not for production)`);
+  if (clientCatalogDir) console.log("Client catalog images enabled (loopback only, local testing - not for production)");
 });

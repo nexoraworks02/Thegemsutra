@@ -107,8 +107,9 @@ const isRejected = (status) => status >= 400 && status < 500;
 
 before(async () => {
   assert.ok(KEY && DB_URL, "launcher must provide M2TEST_PUBLISHABLE_KEY and M2TEST_DATABASE_URL");
-  const original = await call("GET", "/store/regions", undefined, ORIGINAL_BASE, KEY);
-  assert.ok(original.status === 401 || original.status === 400, `SAFETY: the test key must be rejected by the original backend (got ${original.status})`);
+  // Unreachable (original backend not running) is as safe as a rejection - same rule as the launcher.
+  const original = await call("GET", "/store/regions", undefined, ORIGINAL_BASE, KEY).catch(() => ({ status: 0 }));
+  assert.ok(original.status === 401 || original.status === 400 || original.status === 0, `SAFETY: the test key must be rejected by the original backend (got ${original.status})`);
   const regions = await get("/store/regions");
   assert.equal(regions.status, 200, "SAFETY: the test key must work on the test backend");
   regionId = regions.json.regions[0].id;
