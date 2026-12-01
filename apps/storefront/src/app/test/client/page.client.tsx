@@ -11,9 +11,9 @@ export default function ClientCollectionPage() {
   return (
     <ClientShell>
       <p className="eyebrow text-brand">Client collection · test listings</p>
-      <h1 className="mt-2 text-3xl sm:text-4xl">The first pieces</h1>
+      <h1 className="mt-2 text-3xl sm:text-4xl">The collection</h1>
       <p className="mt-2 text-sm text-muted max-w-2xl">
-        Real photographs of the first reviewed pieces. Names are working titles; metal, stones, sizes and prices are not
+        Real photographs of the reviewed pieces. Names are working titles; metal, stones, sizes and prices are not
         confirmed yet and are not shown. Prices and stock here are synthetic values for testing the bag and checkout.
       </p>
       <div className="mt-8">

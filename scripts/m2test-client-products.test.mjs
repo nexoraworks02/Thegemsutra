@@ -110,9 +110,12 @@ before(async () => {
 });
 
 describe("catalog structure (native Medusa standard products)", () => {
-  test("exactly the 8 client products, identified by GS id, with provisional manifest titles", async () => {
+  test("the imported client products, identified by GS id, with provisional manifest titles", async () => {
     const rows = await sql("SELECT metadata->>'gs_id' AS gs, handle FROM product WHERE deleted_at IS NULL AND metadata->>'client_catalog' = 'true' ORDER BY 1");
-    assert.deepEqual(rows.map((r) => r.gs), EXPECT.products.map((p) => p.gs_id).sort());
+    const inDb = rows.map((r) => r.gs);
+    for (const s of EXPECT.products) assert.ok(inDb.includes(s.gs_id), `${s.gs_id} imported`);
+    if (EXPECT.batches === "all") assert.deepEqual(inDb, EXPECT.products.map((p) => p.gs_id).sort(), "nothing outside the spec");
+    assert.equal(new Set(inDb).size, inDb.length, "one product per GS id");
     for (const r of rows) assert.equal(r.handle, r.gs.toLowerCase(), "stable handle = GS id");
     for (const s of EXPECT.products) {
       const p = products[s.gs_id];
@@ -174,16 +177,22 @@ describe("catalog structure (native Medusa standard products)", () => {
 });
 
 describe("client galleries (real photos from the vault manifest)", () => {
-  test("two images per product, product shot first, exactly the manifest derivatives", async () => {
+  test("galleries = the manifest photos in manifest order (one or more photos), primary photo first", async () => {
+    let single = 0;
+    let multi = 0;
     for (const s of EXPECT.products) {
       const p = products[s.gs_id];
       const urls = [...p.images].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)).map((i) => i.url);
+      assert.ok(s.gallery.length >= 1, `${s.gs_id} has at least one photo`);
       assert.deepEqual(urls, s.gallery.map((g) => g.url), `${s.gs_id} gallery order`);
-      assert.deepEqual(s.gallery.map((g) => g.role), ["product-shot", "model-shot"]);
       assert.deepEqual(p.metadata.gallery_photos, s.gallery.map((g) => g.photo));
+      assert.deepEqual(p.metadata.gallery_roles, s.gallery.map((g) => g.role));
       assert.equal(p.thumbnail, s.thumbnail);
-      assert.ok(p.thumbnail.includes(s.gallery[0].photo), "thumbnail is the product shot");
+      assert.ok(p.thumbnail.includes(s.gallery[0].photo), "thumbnail is the primary (first) photo");
+      if (s.gallery.length > 1 && s.gallery.some((g) => g.role === "product-shot")) assert.equal(s.gallery[0].role, "product-shot", `${s.gs_id}: product shot first`);
+      s.gallery.length > 1 ? multi++ : single++;
     }
+    if (EXPECT.batches === "all") assert.ok(single > 0 && multi > 0, "both single- and multi-photo products are covered");
   });
 
   test("images are served as WebP with the manifest checksum and the source aspect ratio", async () => {
@@ -221,6 +230,15 @@ describe("client galleries (real photos from the vault manifest)", () => {
 describe("availability and carts (real Medusa workflows)", () => {
   test("store API reports the test stock per product", async () => {
     for (const s of EXPECT.products) assert.equal(variant[s.sku].inventory_quantity, s.stock, s.sku);
+  });
+
+  test("a product with zero stock cannot be added", async (t) => {
+    const zero = EXPECT.products.find((p) => p.stock === 0);
+    if (!zero) return t.skip("no zero-stock product in this batch selection");
+    const cart = await newCart();
+    const r = await add(cart, zero.gs_id, 1);
+    assert.ok(r.status >= 400, `${zero.gs_id} (stock 0) refused, got ${r.status}`);
+    assert.equal((await lines(cart)).length, 0);
   });
 
   test("add to cart uses the server price; quantity updates work", async () => {

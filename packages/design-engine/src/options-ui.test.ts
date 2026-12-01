@@ -13,6 +13,7 @@ import {
   formatOptionAttributes,
   parseOptionAttributes,
   validateProductDef,
+  type EngravingDef,
   type OptionGroupDef,
   type ProductDef,
 } from "./index";
@@ -155,7 +156,7 @@ describe("admin option-group editor operations (used by the editor component)", 
     const on = optionEdits.setVisual([g("ct", ["A"])], 0, true);
     expect(on[0]!.visual).toBe(true);
     expect("visual" in optionEdits.setVisual(on, 0, false)[0]!).toBe(false);
-    const e = { key: "e1", label: "Name", maxChars: 10, price: 0 };
+    const e: EngravingDef = { key: "e1", label: "Name", maxChars: 10, price: 0 };
     expect(optionEdits.setRequired(e, true)).toEqual({ ...e, required: true });
     expect(optionEdits.setRequired({ ...e, required: true }, false)).toEqual(e);
   });

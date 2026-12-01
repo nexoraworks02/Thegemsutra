@@ -1,5 +1,5 @@
 /**
- * M2 TEST ENVIRONMENT ONLY - import / clean up the first 8 real client products (test listings).
+ * M2 TEST ENVIRONMENT ONLY - import / clean up real client products (test listings), in batches.
  * Run through the launcher (never directly):
  *   npm run m2test -- client plan              dry run: proposed changes, nothing written
  *   npm run m2test -- client apply             create/update exactly the 8 products
@@ -48,7 +48,10 @@ interface InputProduct {
   gallery: GalleryImage[];
   thumbnail: string;
 }
-interface Input { productType: string; option: { title: string; value: string }; resetStock: boolean; products: InputProduct[] }
+interface Input { productType: string; option: { title: string; value: string }; resetStock: boolean; expectedCount: number; products: InputProduct[] }
+/** Upper bound per run (configurable batches; keeps a mistaken spec from touching the whole catalog at once). */
+const MAX_BATCH = Number(process.env.M2TEST_CLIENT_MAX_BATCH ?? 40);
+const ROLES = new Set(["product-shot", "model-shot", "studio-render"]);
 type Pg = { raw: (sql: string, b?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
 export const CLIENT_TEST_DESCRIPTION =
@@ -103,7 +106,8 @@ export default async function clientCatalog({ container }: ExecArgs) {
 
   // ---------------------------------------------------------------- input validation
   const errors: string[] = [];
-  if (input.products.length !== 8) errors.push(`expected exactly 8 products, got ${input.products.length}`);
+  if (input.products.length < 1 || input.products.length !== input.expectedCount) errors.push(`expected ${input.expectedCount} products from the launcher, got ${input.products.length}`);
+  if (input.products.length > MAX_BATCH) errors.push(`batch of ${input.products.length} exceeds the limit of ${MAX_BATCH} products per run (use --batch, or set M2TEST_CLIENT_MAX_BATCH)`);
   if (new Set(ids).size !== ids.length || new Set(skus).size !== skus.length || new Set(handles).size !== handles.length) errors.push("duplicate GS ids, SKUs or handles in the input");
   for (const p of input.products) {
     if (!GS_RE.test(p.gs_id)) errors.push(`${p.gs_id}: not a GS id`);
@@ -111,7 +115,8 @@ export default async function clientCatalog({ container }: ExecArgs) {
     if (p.sku !== `${p.gs_id}-T1`) errors.push(`${p.gs_id}: SKU must be ${p.gs_id}-T1`);
     if (!isRepdigit(p.price)) errors.push(`${p.sku}: price must be a synthetic repeated-digit value`);
     if (!Number.isInteger(p.stock) || p.stock < 0) errors.push(`${p.sku}: stock must be a whole number >= 0`);
-    if (p.gallery.length !== 2 || p.gallery[0]!.role !== "product-shot" || p.gallery[1]!.role !== "model-shot") errors.push(`${p.gs_id}: gallery must be [product-shot, model-shot]`);
+    if (p.gallery.length < 1 || p.gallery.some((g) => !ROLES.has(g.role))) errors.push(`${p.gs_id}: gallery needs at least one photo with a known role`);
+    if (new Set(p.gallery.map((g) => g.photo)).size !== p.gallery.length) errors.push(`${p.gs_id}: duplicate photo in gallery`);
     if (!p.title?.trim()) errors.push(`${p.gs_id}: missing provisional title`);
     for (const g of p.gallery) if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\/client-catalog\/img\/ph_[0-9a-f]{16}\/w\d+-[0-9a-f]{10}\.webp$/.test(g.url)) errors.push(`${p.gs_id}: unexpected image URL ${g.url}`);
   }

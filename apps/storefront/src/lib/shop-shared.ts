@@ -32,6 +32,8 @@ export interface ShopProduct {
   variants: ShopVariant[];
   optionNames: string[];
   labels: { testOnly: boolean; titleProvisional: boolean; priceSynthetic: boolean; gsId: string | null };
+  /** Role of each photo, in gallery order, from the importer (product-shot / model-shot / studio-render). */
+  photoRoles: string[];
 }
 
 /** Raw Store API product (only the fields we read). */
@@ -94,6 +96,7 @@ export function toShopProduct(p: StoreProductRaw): ShopProduct {
       priceSynthetic: m.price_status === "synthetic-test",
       gsId: typeof m.gs_id === "string" ? m.gs_id : null,
     },
+    photoRoles: Array.isArray(m.gallery_roles) ? (m.gallery_roles as unknown[]).filter((r): r is string => typeof r === "string") : [],
   };
 }
 
@@ -161,4 +164,14 @@ export function cartErrorMessage(status: number, message: string, available?: nu
   }
   if (status >= 500) return "Something went wrong on our side. Please try again.";
   return "We couldn't update your bag. Please refresh the page and try again.";
+}
+
+/** Plain description of what the photos show, from their recorded roles (never guessed from pixels). */
+export function photoDescription(roles: string[]): string {
+  const has = (r: string) => roles.includes(r);
+  if (has("product-shot") && has("model-shot")) return "Shown on its own and worn.";
+  if (has("model-shot")) return "Shown worn.";
+  if (has("product-shot")) return "Shown on its own.";
+  if (has("studio-render")) return "Studio image.";
+  return "";
 }

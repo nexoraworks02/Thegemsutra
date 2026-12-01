@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { formatMoney } from "@jemsutra/design-engine";
 import { AddToCart } from "@/components/shop/AddToCart";
+import { ClientProductCard } from "@/components/shop/ClientProductCard";
 import { CLIENT_ROBOTS, ClientShell, TestOnlyTag } from "@/components/shop/ClientShell";
 import { ImageGallery } from "@/components/shop/ImageGallery";
-import { getClientProduct } from "@/lib/client-catalog";
+import { getClientCatalog, getClientProduct } from "@/lib/client-catalog";
+import { relatedTo } from "@/lib/shop-browse";
 import { CLIENT_BASE, CLIENT_HANDLE_RE } from "@/lib/client-guard";
-import { fromPrice } from "@/lib/shop-shared";
+import { fromPrice, photoDescription } from "@/lib/shop-shared";
 
 export const metadata: Metadata = { title: "Client piece (test)", robots: CLIENT_ROBOTS };
 
@@ -25,7 +27,7 @@ export default function ClientProductPage(props: { params: Promise<{ handle: str
 async function Product({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   if (!CLIENT_HANDLE_RE.test(handle)) notFound();
-  const r = await getClientProduct(handle);
+  const [r, all] = await Promise.all([getClientProduct(handle), getClientCatalog()]);
   if (r.status === "disabled" || r.status === "missing") notFound();
   if (r.status === "error") {
     return (
@@ -37,6 +39,7 @@ async function Product({ params }: { params: Promise<{ handle: string }> }) {
   }
   const p = r.product;
   const price = fromPrice(p);
+  const related = all.status === "ok" ? relatedTo(all.products, p, 4) : [];
 
   return (
     <>
@@ -66,8 +69,8 @@ async function Product({ params }: { params: Promise<{ handle: string }> }) {
             {p.labels.priceSynthetic && <span className="ml-2 align-middle text-xs text-muted border border-line px-1.5 py-0.5">Synthetic test price</span>}
           </p>
           <p className="mt-5 text-sm text-muted leading-relaxed max-w-prose">
-            Photographed piece shown {p.images.length > 1 ? "on its own and worn" : "as supplied"}. Metal, stones, size and
-            care details have not been confirmed yet, so they are not listed here.
+            {photoDescription(p.photoRoles)} Metal, stones, size and care details have not been confirmed yet, so they are not
+            listed here.
           </p>
 
           <AddToCart product={p} />
@@ -75,6 +78,19 @@ async function Product({ params }: { params: Promise<{ handle: string }> }) {
           <p className="mt-6 text-xs text-muted">Test listing for local development. Orders placed here use synthetic data only and are never fulfilled.</p>
         </div>
       </div>
+
+      {related.length > 0 && (
+        <section className="mt-20" aria-labelledby="related-heading">
+          <h2 id="related-heading" className="text-2xl">More pieces</h2>
+          <ul className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6">
+            {related.map((rp) => (
+              <li key={rp.id}>
+                <ClientProductCard product={rp} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

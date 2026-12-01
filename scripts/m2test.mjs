@@ -15,8 +15,8 @@
  *   npm run m2test -- standard <plan|apply|cleanup-plan|cleanup> [--reset-stock] [--accept-image-changes]
  *                                  M2.3 standard demo products (5 approved), test DB only
  *   npm run m2test -- standard-test  inventory / cart / image tests for those products
- *   npm run m2test -- client <plan|apply|cleanup-plan|cleanup> [--reset-stock] [--accept-image-changes]
- *                                  first 8 real client products (test listings), test DB only
+ *   npm run m2test -- client <plan|apply|cleanup-plan|cleanup> [--batch n|all] [--reset-stock] [--accept-image-changes]
+ *                                  real client products in batches (test listings), test DB only
  *   npm run m2test -- client-test  gallery / price / stock / cart tests for those products
  *   npm run m2test -- backend      test backend on 127.0.0.1:9001
  *   npm run m2test -- storefront   test storefront on 127.0.0.1:3001
@@ -429,12 +429,12 @@ const commands = {
     const mode = process.argv[3];
     const flags = new Set(process.argv.slice(4));
     if (!["plan", "apply", "cleanup-plan", "cleanup"].includes(mode)) {
-      console.error("Usage: npm run m2test -- client <plan | apply | cleanup-plan | cleanup> [--reset-stock] [--accept-image-changes]");
+      console.error("Usage: npm run m2test -- client <plan | apply | cleanup-plan | cleanup> [--batch <n[,n...]|all>] [--reset-stock] [--accept-image-changes]");
       process.exit(2);
     }
     const s = await guardedDatabase();
     const c = await testBackendChecks(s);
-    const input = await clientInput(s, c, { needImages: mode === "plan" || mode === "apply", acceptImageChanges: flags.has("--accept-image-changes") });
+    const input = await clientInput(s, c, { needImages: mode === "plan" || mode === "apply", acceptImageChanges: flags.has("--accept-image-changes"), batches: batchArg() });
     c.orExit();
     input.resetStock = flags.has("--reset-stock");
     const file = path.join(os.tmpdir(), `m2test-client-${process.pid}.json`);
@@ -447,11 +447,11 @@ const commands = {
     }
   },
 
-  /** Gallery / price / stock / cart tests for the 8 client products (test backend + test DB only). */
+  /** Gallery / price / stock / cart tests for the imported client products (test backend + test DB only). */
   async "client-test"() {
     const s = await guardedDatabase();
     const c = await testBackendChecks(s);
-    const input = await clientInput(s, c, { needImages: true, acceptImageChanges: false });
+    const input = await clientInput(s, c, { needImages: true, acceptImageChanges: false, batches: batchArg() });
     c.orExit();
     const specFile = path.join(os.tmpdir(), `m2test-client-expect-${process.pid}.json`);
     writeFileSync(specFile, JSON.stringify(input), { flag: "wx" });
@@ -605,9 +605,30 @@ async function standardInput(s, c, { needImages, acceptImageChanges }) {
  * The vault path comes from CLIENT_CATALOG_DIR (environment or services/image/.env); it must carry the
  * vault marker and lie outside this repository. Titles and galleries come from the manifest only.
  */
-async function clientInput(s, c, { needImages, acceptImageChanges }) {
+/** `--batch 2` / `--batch 1,2` / `--batch all` (default all) -> list of batch numbers or null (= all). */
+function batchArg() {
+  const i = process.argv.indexOf("--batch");
+  const v = i > 0 ? process.argv[i + 1] : "all";
+  if (!v || v === "all") return null;
+  const list = v.split(",").map((x) => Number(x.trim()));
+  if (!list.length || list.some((n) => !Number.isInteger(n) || n < 1)) {
+    console.error(`Invalid --batch "${v}" (use e.g. 2, 1,2 or all)`);
+    process.exit(2);
+  }
+  return list;
+}
+
+/** Only these manifest products may become standard test listings (personalised / uncertain / unreviewed are refused). */
+const CLIENT_ELIGIBLE = { classification: "standard", grouping: "visually-reviewed", confidence: ["high", "single"] };
+const CLIENT_ROLES = new Set(["product-shot", "model-shot", "studio-render"]);
+
+async function clientInput(s, c, { needImages, acceptImageChanges, batches = null }) {
   const spec = JSON.parse(readFileSync(path.join(ROOT, "scripts", "m2test-client-products.json"), "utf8"));
   c.expect(spec.schema === "thegemsutra.m2test-client-products" && spec.schemaVersion === 1, "client product spec schema v1");
+  const ids = (spec.products ?? []).map((p) => p.gs_id);
+  c.expect(new Set(ids).size === ids.length, "spec lists every GS id once");
+  const selected = (spec.products ?? []).filter((p) => !batches || batches.includes(p.batch ?? 1));
+  c.expect(selected.length > 0, `batch selection ${batches ? batches.join(",") : "all"} has products`, String(selected.length));
   const imageEnv = path.join(ROOT, "services", "image", ".env");
   const vault = (process.env.CLIENT_CATALOG_DIR || (existsSync(imageEnv) ? parseEnv(imageEnv).CLIENT_CATALOG_DIR : "") || "").trim();
   const vaultOk = !!vault && existsSync(path.join(vault, ".thegemsutra-client-vault"));
@@ -624,18 +645,23 @@ async function clientInput(s, c, { needImages, acceptImageChanges }) {
   c.expect(manifest?.schema === "thegemsutra.client-catalog-manifest", "active client catalog manifest readable", manifest?.version ?? "missing");
   const imageBase = (s.test.IMAGE_SERVICE_URL ?? "").replace(/\/$/, "");
   const products = [];
-  for (const p of spec.products ?? []) {
+  for (const p of selected) {
     const m = manifest?.products.find((x) => x.id === p.gs_id);
     if (!c.expect(!!m, `${p.gs_id} exists in the manifest`)) continue;
     c.expect(!m.retired, `${p.gs_id} is not retired`);
-    c.expect(m.firstBatch === true, `${p.gs_id} is a reviewed first-batch product`);
+    c.expect(
+      m.classification === CLIENT_ELIGIBLE.classification && m.status?.grouping === CLIENT_ELIGIBLE.grouping && CLIENT_ELIGIBLE.confidence.includes(m.confidence),
+      `${p.gs_id} is an eligible standard product (standard, visually reviewed, high/single confidence)`,
+      `${m.classification} / ${m.status?.grouping} / ${m.confidence}`,
+    );
+    c.expect(m.status?.publication !== "approved" || m.status?.specifications === "client-confirmed", `${p.gs_id} status consistent`);
     const category = spec.categories[m.category];
     c.expect(!!category, `${p.gs_id} category ${m.category} is mapped`);
     const photos = m.gallery.map((g) => g.photo);
     const same = JSON.stringify(photos) === JSON.stringify(p.pinned_gallery);
     if (!same && acceptImageChanges) c.ok(`${p.gs_id} gallery changed and was accepted`, `${p.pinned_gallery} -> ${photos}`);
     else c.expect(same, `${p.gs_id} gallery = pinned photos, in order`, same ? photos.join(", ") : `manifest now has ${photos}; review, update the spec or pass --accept-image-changes`);
-    c.expect(m.gallery.length === 2 && m.gallery[0].role === "product-shot" && m.gallery[1].role === "model-shot", `${p.gs_id} gallery is product shot then model shot`);
+    c.expect(m.gallery.length >= 1 && m.gallery.every((g) => CLIENT_ROLES.has(g.role)), `${p.gs_id} gallery has ${m.gallery.length} photo(s) in manifest order`, m.gallery.map((g) => g.role).join(", "));
     const gallery = [];
     let thumbnail = "";
     for (const [i, g] of m.gallery.entries()) {
@@ -666,6 +692,7 @@ async function clientInput(s, c, { needImages, acceptImageChanges }) {
     }
     products.push({
       gs_id: p.gs_id,
+      batch: p.batch ?? 1,
       title: m.title.value,
       title_status: m.title.status,
       handle: p.gs_id.toLowerCase(),
@@ -679,8 +706,8 @@ async function clientInput(s, c, { needImages, acceptImageChanges }) {
       thumbnail,
     });
   }
-  c.expect(products.length === 8, "exactly the 8 reviewed client products", String(products.length));
-  return { productType: spec.productType, option: spec.option, resetStock: false, products };
+  c.expect(products.length === selected.length, `all ${selected.length} selected client products resolved`, String(products.length));
+  return { productType: spec.productType, option: spec.option, resetStock: false, expectedCount: selected.length, batches: batches ?? "all", products };
 }
 
 function storefrontChecks({ sfTest, sfMain, test }) {

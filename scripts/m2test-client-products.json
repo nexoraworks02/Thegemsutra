@@ -1,18 +1,44 @@
 {
   "schema": "thegemsutra.m2test-client-products",
   "schemaVersion": 1,
-  "note": "First 8 real client products for the isolated M2 test environment ONLY. Titles and images come from the active client catalog manifest in the private asset vault (never stored here). Each product: one neutral test variant, a synthetic repeated-digit PKR price and a test stock level. Nothing here states metal, purity, stones, size, weight, dimensions or authenticity. The two pinned photo ids per product (content-derived, from the C1 manifest) must match the manifest gallery exactly, in order: product shot, then model shot.",
+  "note": "Real client products for the isolated M2 test environment ONLY, imported in batches. Titles and images come from the active client catalog manifest in the private asset vault (never stored here). Each product: one neutral test variant, a synthetic repeated-digit PKR price and a test stock level. Nothing here states metal, purity, stones, size, weight, dimensions or authenticity. The pinned photo ids (content-derived, from the C1 manifest) must match the manifest gallery exactly, in order. Only manifest products classified 'standard', grouping 'visually-reviewed' and confidence 'high' or 'single' are accepted; potentially personalised and uncertain groups are refused by the launcher.",
   "productType": "Client standard jewelry (test)",
-  "categories": { "earrings": "Earrings", "necklaces": "Necklaces" },
+  "categories": { "earrings": "Earrings", "necklaces": "Necklaces", "rings": "Rings", "bracelets": "Bracelets" },
   "option": { "title": "Test option", "value": "Standard" },
+  "batches": {
+    "1": "first reviewed batch: product shot + model shot, high confidence",
+    "2": "remaining high-confidence standard pairs (reserve alternates of batch 1)",
+    "3": "single-photo standard products (one photo = one product; no grouping ambiguity)"
+  },
   "products": [
-    { "gs_id": "GS-EAR-003", "pinned_gallery": ["ph_8299ea7a376c2c64", "ph_c468668a1f7a14b6"], "price": 11111, "stock": 5, "scenario": "basic add / update" },
-    { "gs_id": "GS-EAR-004", "pinned_gallery": ["ph_1875a18f4e74a1c7", "ph_2b23db44ad9d2c98"], "price": 22222, "stock": 3, "scenario": "quantity limit at stock 3" },
-    { "gs_id": "GS-EAR-007", "pinned_gallery": ["ph_08c6f7ddf6379e56", "ph_9b51cd2bbbf069cf"], "price": 33333, "stock": 10, "scenario": "mixed cart with a personalised ring" },
-    { "gs_id": "GS-EAR-008", "pinned_gallery": ["ph_a0af44ea9fb68521", "ph_464c72f9494ff949"], "price": 44444, "stock": 2, "scenario": "low stock" },
-    { "gs_id": "GS-EAR-013", "pinned_gallery": ["ph_94ff9029f977877c", "ph_52cbd8deb79b997d"], "price": 55555, "stock": 4, "scenario": "multi-product cart" },
-    { "gs_id": "GS-EAR-014", "pinned_gallery": ["ph_d73c421b824dffe6", "ph_1fbc697f8b808cad"], "price": 66666, "stock": 6, "scenario": "multi-product cart" },
-    { "gs_id": "GS-EAR-016", "pinned_gallery": ["ph_b747de20eda42df2", "ph_395edc80c725ed46"], "price": 77777, "stock": 1, "scenario": "single unit: sells out at checkout" },
-    { "gs_id": "GS-NCK-001", "pinned_gallery": ["ph_df1ada9f103bcfd9", "ph_23407f723bfd26c0"], "price": 99999, "stock": 8, "scenario": "necklace category" }
+    { "batch": 1, "gs_id": "GS-EAR-003", "pinned_gallery": ["ph_8299ea7a376c2c64", "ph_c468668a1f7a14b6"], "price": 11111, "stock": 5, "scenario": "basic add / update" },
+    { "batch": 1, "gs_id": "GS-EAR-004", "pinned_gallery": ["ph_1875a18f4e74a1c7", "ph_2b23db44ad9d2c98"], "price": 22222, "stock": 3, "scenario": "quantity limit at stock 3" },
+    { "batch": 1, "gs_id": "GS-EAR-007", "pinned_gallery": ["ph_08c6f7ddf6379e56", "ph_9b51cd2bbbf069cf"], "price": 33333, "stock": 10, "scenario": "mixed cart with a personalised ring" },
+    { "batch": 1, "gs_id": "GS-EAR-008", "pinned_gallery": ["ph_a0af44ea9fb68521", "ph_464c72f9494ff949"], "price": 44444, "stock": 2, "scenario": "low stock" },
+    { "batch": 1, "gs_id": "GS-EAR-013", "pinned_gallery": ["ph_94ff9029f977877c", "ph_52cbd8deb79b997d"], "price": 55555, "stock": 4, "scenario": "multi-product cart" },
+    { "batch": 1, "gs_id": "GS-EAR-014", "pinned_gallery": ["ph_d73c421b824dffe6", "ph_1fbc697f8b808cad"], "price": 66666, "stock": 6, "scenario": "multi-product cart" },
+    { "batch": 1, "gs_id": "GS-EAR-016", "pinned_gallery": ["ph_b747de20eda42df2", "ph_395edc80c725ed46"], "price": 77777, "stock": 1, "scenario": "single unit: sells out at checkout" },
+    { "batch": 1, "gs_id": "GS-NCK-001", "pinned_gallery": ["ph_df1ada9f103bcfd9", "ph_23407f723bfd26c0"], "price": 99999, "stock": 8, "scenario": "necklace category" },
+
+    { "batch": 2, "gs_id": "GS-EAR-009", "pinned_gallery": ["ph_a57a45b024bd9696", "ph_3c51b705433f9f4b"], "price": 8888, "stock": 6, "scenario": "two-photo earrings" },
+    { "batch": 2, "gs_id": "GS-EAR-010", "pinned_gallery": ["ph_3568e02d91470cd2", "ph_c74e130323ffd5dd"], "price": 9999, "stock": 4, "scenario": "two-photo earrings" },
+    { "batch": 2, "gs_id": "GS-EAR-011", "pinned_gallery": ["ph_eb602b6d36df0d8b", "ph_0caae4d427e40708"], "price": 7777, "stock": 3, "scenario": "two-photo earrings, low stock" },
+    { "batch": 2, "gs_id": "GS-EAR-012", "pinned_gallery": ["ph_b1a2d23dc0d521e7", "ph_251dbcc8c7dbf99f"], "price": 6666, "stock": 7, "scenario": "two-photo earrings" },
+    { "batch": 2, "gs_id": "GS-EAR-020", "pinned_gallery": ["ph_0748e08282d33e89", "ph_5c1202256ee6725b"], "price": 5555, "stock": 9, "scenario": "two-photo earrings" },
+
+    { "batch": 3, "gs_id": "GS-NCK-013", "pinned_gallery": ["ph_2a7ac5fe1cca2c3b"], "price": 44444, "stock": 3, "scenario": "single photo (worn)" },
+    { "batch": 3, "gs_id": "GS-BRC-006", "pinned_gallery": ["ph_3f7146d53642ea1b"], "price": 3333, "stock": 8, "scenario": "single photo bracelet" },
+    { "batch": 3, "gs_id": "GS-BRC-008", "pinned_gallery": ["ph_20b30b265d63e52d"], "price": 4444, "stock": 5, "scenario": "single photo bracelet" },
+    { "batch": 3, "gs_id": "GS-BRC-010", "pinned_gallery": ["ph_d3488539613f5b3d"], "price": 5555, "stock": 2, "scenario": "single photo bracelet, low stock" },
+    { "batch": 3, "gs_id": "GS-EAR-002", "pinned_gallery": ["ph_d5efb741076bf200"], "price": 2222, "stock": 10, "scenario": "single product shot" },
+    { "batch": 3, "gs_id": "GS-RNG-002", "pinned_gallery": ["ph_bf5e96debd050ed3"], "price": 6666, "stock": 0, "scenario": "out of stock (always)" },
+    { "batch": 3, "gs_id": "GS-RNG-003", "pinned_gallery": ["ph_d77956be4961aa5b"], "price": 7777, "stock": 4, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-004", "pinned_gallery": ["ph_5c8017429743d5e8"], "price": 8888, "stock": 4, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-006", "pinned_gallery": ["ph_47bceb9b4da24c02"], "price": 9999, "stock": 3, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-007", "pinned_gallery": ["ph_6c5021c3f77794cb"], "price": 11111, "stock": 5, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-008", "pinned_gallery": ["ph_290c6845da2c0709"], "price": 22222, "stock": 2, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-010", "pinned_gallery": ["ph_7e224da4302dbbc5"], "price": 33333, "stock": 6, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-011", "pinned_gallery": ["ph_5f8f56aeb3ef909f"], "price": 4444, "stock": 7, "scenario": "single photo ring" },
+    { "batch": 3, "gs_id": "GS-RNG-014", "pinned_gallery": ["ph_30b111b5d4db0b73"], "price": 5555, "stock": 1, "scenario": "single photo ring, last unit" }
   ]
 }

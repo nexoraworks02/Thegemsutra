@@ -11,3 +11,4 @@ export * from "./validate";
 export * from "./options";
 export * from "./catalog/demo";
 export * from "./tryon";
+export * from "./photo-personalisation";
