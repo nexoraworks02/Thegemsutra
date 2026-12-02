@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { PRODUCTS, normalizeConfig } from "@jemsutra/design-engine";
+import { PRODUCTS } from "@jemsutra/design-engine";
 import { ProductCard } from "@/components/ProductCard";
 import { getDesigns } from "@/lib/designs";
-import { designImageUrl, productPath } from "@/lib/media";
+import { productPath } from "@/lib/media";
+import { VideoHero } from "@/components/home/VideoHero";
 import { ReviewHome } from "@/components/review/ReviewHome";
 import { isReviewMode } from "@/lib/review";
 import { BRAND_NAME, LOGO_ASSETS } from "@/lib/brand";
@@ -33,14 +33,8 @@ export default async function HomePage() {
   // Client review preview: static snapshot homepage (no backend, no image service).
   if (isReviewMode()) return <ReviewHome />;
   const designs = await getDesigns();
-  // Hero shows the two-name ring when available (falls back to the first design).
+  // "Personalized Jewelry" opens the designer for the two-name ring (falls back to the first design).
   const hero = designs.find((d) => d.styleCode === "JS0001") ?? designs[0] ?? PRODUCTS[0]!;
-  const heroConfig = normalizeConfig(hero, {
-    metal: "14KY",
-    stones: { s1: "RUBY", s2: "SAPH" },
-    engravings: { e1: "Ayesha", e2: "Hamza" },
-    font: "script",
-  });
 
   // Organization + WebSite structured data, only for the real public origin (never a preview host).
   const base = siteUrl();
@@ -60,43 +54,7 @@ export default async function HomePage() {
   return (
     <>
       {orgLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(orgLd) }} />}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-16 grid gap-10 lg:grid-cols-2 items-center">
-        <div>
-          <p className="eyebrow text-brand">Personalized fine jewelry</p>
-          <h1 className="mt-4 text-4xl sm:text-6xl leading-[1.05]">
-            Jewelry that <em className="text-brand">tells your story</em>
-          </h1>
-          <p className="mt-6 max-w-md text-muted leading-relaxed">
-            Choose the metal, the birthstones and the words. See your design come to life as you create it - then
-            our artisans hand-make it, just for you.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={productPath(hero)} className="btn-primary px-7 py-3.5">
-              Start designing
-            </Link>
-            <Link href="#collection" className="btn-secondary px-7 py-3.5">
-              Shop the collection
-            </Link>
-          </div>
-        </div>
-        <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- rendered by the image service */}
-          <img
-            src={designImageUrl(hero, heroConfig, { width: 1200 })}
-            srcSet={[600, 900, 1200].map((w) => `${designImageUrl(hero, heroConfig, { width: w })} ${w}w`).join(", ")}
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            width={1200}
-            height={900}
-            fetchPriority="high"
-            decoding="async"
-            alt="Twin Hearts ring in 14K yellow gold with ruby and sapphire, engraved Ayesha and Hamza"
-            className="w-full h-auto aspect-[4/3] rounded-sm tile shadow-soft"
-          />
-          <p className="absolute bottom-4 left-4 bg-ivory/90 border border-line px-3 py-2 text-xs text-muted">
-            Live preview · 14K gold · Ruby & Sapphire · &ldquo;Ayesha&rdquo; & &ldquo;Hamza&rdquo;
-          </p>
-        </div>
-      </section>
+      <VideoHero personaliseHref={productPath(hero)} />
 
       <div className="border-y border-line bg-sand overflow-hidden" aria-label="Our promise">
         <div className="marquee-track flex w-max gap-12 py-3 text-[12px] tracking-[0.18em] uppercase">

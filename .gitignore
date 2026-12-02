@@ -21,3 +21,7 @@ services/image/.demo-catalog/
 # Client review preview: catalog snapshot and authorised photo derivatives (never committed)
 apps/storefront/review-data/
 apps/storefront/public/review-assets/
+
+# Homepage campaign hero media (AI-generated campaign film + posters; local copy only, hosted
+# separately in production via NEXT_PUBLIC_HERO_MEDIA_BASE - never committed)
+apps/storefront/public/media/
