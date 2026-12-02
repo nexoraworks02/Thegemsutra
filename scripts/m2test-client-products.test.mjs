@@ -335,3 +335,21 @@ describe("client products with the M2.2 cart security in place", () => {
     }
   });
 });
+
+describe("test-data privacy (synthetic details only)", () => {
+  test("the test backend refuses non-example.test addresses on carts and customer sign-up", async () => {
+    const realLooking = "someone@example.com"; // RFC 2606 domain, still not the reserved .test TLD
+    const created = await post("/store/carts", { region_id: regionId, email: realLooking });
+    assert.equal(created.status, 400, "create cart with a non-.test email refused");
+    assert.match(created.json?.message ?? "", /example\.test/);
+    const cart = await newCart();
+    const upd = await post(`/store/carts/${cart}`, { email: realLooking });
+    assert.equal(upd.status, 400, "update cart email refused");
+    const ok = await post(`/store/carts/${cart}`, { email: `m2test+privacy-${RUN}@example.test` });
+    assert.equal(ok.status, 200, "synthetic address accepted");
+    const cust = await post("/store/customers", { email: realLooking, first_name: "Test" });
+    assert.ok(cust.status === 400 || cust.status === 401, `customer sign-up with a non-.test email refused (got ${cust.status})`);
+    const [{ n }] = await sql("SELECT count(*)::int AS n FROM customer WHERE email NOT LIKE '%@example.test'");
+    assert.equal(n, 0, "no non-synthetic customers exist");
+  });
+});

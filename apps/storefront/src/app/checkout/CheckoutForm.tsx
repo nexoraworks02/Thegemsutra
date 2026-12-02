@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@jemsutra/design-engine";
-import { isPersonalisedLine } from "@/app/cart/CartView";
+import { isPersonalisedLine, isPhotoPersonalisedLine } from "@/app/cart/CartView";
 import { TestOnlyTag } from "@/components/shop/TestOnlyTag";
 import { useCart } from "@/lib/cart";
 import { isClientTestLine } from "@/lib/client-guard";
@@ -38,6 +38,15 @@ const EMPTY: Form = {
 
 /** Pakistani mobile numbers: 03XXXXXXXXX or +923XXXXXXXXX */
 const PK_PHONE = /^(\+92|0092|0)3\d{9}$/;
+
+/**
+ * Isolated TEST storefront only (NEXT_PUBLIC_TEST_STOREFRONT=true in apps/storefront/.env.m2test):
+ * synthetic details only. The test backend refuses non-@example.test addresses as well.
+ */
+// NODE_ENV is a build-time constant: production builds drop the test-only branch entirely (the test
+// storefront always runs `next dev`).
+const TEST_STOREFRONT = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_TEST_STOREFRONT === "true";
+const SYNTHETIC_EMAIL = /^[^\s@]+@example\.test$/i;
 
 export function CheckoutForm() {
   const router = useRouter();
@@ -81,6 +90,7 @@ export function CheckoutForm() {
   const validate = (): boolean => {
     const er: Partial<Record<keyof Form, string>> = {};
     if (!/^\S+@\S+\.\S+$/.test(form.email)) er.email = "Enter a valid email address.";
+    else if (TEST_STOREFRONT && !SYNTHETIC_EMAIL.test(form.email.trim())) er.email = "Test checkout: use a synthetic address ending in @example.test.";
     if (!form.first_name.trim()) er.first_name = "Required.";
     if (!form.last_name.trim()) er.last_name = "Required.";
     if (!PK_PHONE.test(form.phone.replace(/[\s-]/g, ""))) er.phone = "Enter a mobile number like 03001234567.";
@@ -147,11 +157,27 @@ export function CheckoutForm() {
   return (
     <form onSubmit={placeOrder} noValidate className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
       <div className="space-y-10">
+        {TEST_STOREFRONT && (
+          <div role="note" className="border border-ink bg-ink text-white px-4 py-3 text-sm">
+            <p className="eyebrow text-blush text-[11px]">Test checkout</p>
+            <p className="mt-1">
+              Use synthetic details only - never a real person&apos;s name, address, phone or email. Example: test.shopper@example.test,
+              03001234567, 1 Test Street, Lahore. Orders here are never fulfilled and emails are only saved locally.
+            </p>
+          </div>
+        )}
         <fieldset>
           <legend className="eyebrow text-brand mb-4">1 · Contact</legend>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Email" error={errors.email} className="sm:col-span-2">
-              <input type="email" autoComplete="email" value={form.email} onChange={set("email")} className={input(errors.email)} />
+            <Field label="Email" error={errors.email} hint={TEST_STOREFRONT ? "Synthetic only: must end in @example.test" : undefined} className="sm:col-span-2">
+              <input
+                type="email"
+                autoComplete={TEST_STOREFRONT ? "off" : "email"}
+                placeholder={TEST_STOREFRONT ? "test.shopper@example.test" : undefined}
+                value={form.email}
+                onChange={set("email")}
+                className={input(errors.email)}
+              />
             </Field>
             <Field label="Mobile number" error={errors.phone} hint="Our rider will call before delivery." className="sm:col-span-2">
               <input type="tel" autoComplete="tel" inputMode="tel" placeholder="03001234567" value={form.phone} onChange={set("phone")} className={input(errors.phone)} />
@@ -225,7 +251,9 @@ export function CheckoutForm() {
         <ul className="mt-4 space-y-4">
           {cart.items.map((i) => {
             const personalised = isPersonalisedLine(i);
-            const detail = personalised
+            const detail = isPhotoPersonalisedLine(i)
+              ? (i.metadata?.design_summary ?? []).map(([k, v]) => `${k}: ${v}`).join(" · ")
+              : personalised
               ? i.metadata?.design_summary?.find(([k]) => k === "Metal")?.[1] ?? i.variant_title
               : i.variant_title && !/^Test option /.test(i.variant_title) ? i.variant_title : null;
             return (
@@ -237,7 +265,7 @@ export function CheckoutForm() {
                   <p className="text-xs text-muted">
                     {detail ? `${detail} · ` : ""}Qty {i.quantity}
                   </p>
-                  {isClientTestLine(i) && <TestOnlyTag className="mt-1" />}
+                  {(isClientTestLine(i) || isPhotoPersonalisedLine(i)) && <TestOnlyTag className="mt-1" />}
                 </div>
                 <p className="text-sm whitespace-nowrap">{formatMoney(i.unit_price * i.quantity)}</p>
               </li>

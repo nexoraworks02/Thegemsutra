@@ -276,10 +276,25 @@ export function verifyTrustedPersonalisation(def: PhotoPersonalisationDef, store
   if (s.def_version !== def.version) return { ok: false, reason: "options changed since the item was added" };
   const rebuilt = buildTrustedPersonalisation(def, s.values ?? {});
   if (!rebuilt.ok) return { ok: false, reason: "stored values are no longer valid" };
-  const canon = (v: unknown) => JSON.stringify(v);
+  // Key order is not significant (databases such as Postgres jsonb re-order object keys); array order is.
+  const sortKeys = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v;
+  const canon = (v: unknown) => JSON.stringify(sortKeys(v));
   if (canon(rebuilt.line.values) !== canon(s.values)) return { ok: false, reason: "values were altered" };
   if (canon(rebuilt.line.summary) !== canon(s.summary) || canon(rebuilt.line.price_lines) !== canon(s.price_lines)) return { ok: false, reason: "summary or price lines were altered" };
   if (rebuilt.line.unit_price !== s.unit_price || Number(line.unit_price) !== rebuilt.line.unit_price) return { ok: false, reason: "price mismatch" };
   if (s.preview !== "photo-sample") return { ok: false, reason: "preview claim altered" };
   return { ok: true };
+}
+
+/** Exact text the workshop must make (text, letters, initials, engraving) - for the sheet's letter-by-letter check. */
+export function photoEngravingLines(def: PhotoPersonalisationDef, values: PersonalisationValues): [string, string][] {
+  return def.fields
+    .filter((f) => f.kind !== "choice" && values[f.key] !== undefined)
+    .map((f) => [f.label, f.kind === "initials" ? Array.from(values[f.key]!).join(f.separator ?? " ") : values[f.key]!] as [string, string]);
+}
+
+/** Public view of a definition for the storefront (no evidence details). */
+export function publicPersonalisationDef(def: PhotoPersonalisationDef) {
+  return { productId: def.productId, version: def.version, status: def.status, basePrice: def.basePrice, fields: def.fields };
 }

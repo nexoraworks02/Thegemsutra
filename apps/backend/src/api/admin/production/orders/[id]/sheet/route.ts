@@ -33,7 +33,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
   const items = (order.items ?? [])
     .map((item, idx) => {
-      const meta = (item.metadata ?? {}) as { image_url?: string; design_summary?: [string, string][]; engraving_lines?: unknown };
+      const meta = (item.metadata ?? {}) as { image_url?: string; design_summary?: [string, string][]; engraving_lines?: unknown; photo_personalisation?: unknown };
+      const photo = !!meta.photo_personalisation; // photo-personalised: the image is a sample, not a preview
       const summary = meta.design_summary ?? [];
       // Exact engraving text (structured on new orders; label rule only for older orders).
       const engravings = sheetEngravingLines(meta);
@@ -42,8 +43,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       <section class="item">
         <h2>Piece ${idx + 1} of ${order.items!.length} · ${esc(item.product_title ?? item.title)} <span class="qty">× ${item.quantity}</span></h2>
         <div class="grid">
-          <div>${meta.image_url ? `<img src="${esc(meta.image_url.replace(/w=\d+/, "w=800"))}" alt="Design preview">` : "<p>No preview</p>"}
-            <p class="caption">Customer approved this preview online.</p></div>
+          <div>${meta.image_url ? `<img src="${esc(meta.image_url.replace(/w=\d+/, "w=800"))}" alt="${photo ? "Example photo" : "Design preview"}">` : "<p>No preview</p>"}
+            <p class="caption">${photo ? "EXAMPLE PHOTO ONLY - no preview was shown. Make exactly the text below." : "Customer approved this preview online."}</p></div>
           <table class="spec">${summary.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
         </div>
         ${engravings.length ? `

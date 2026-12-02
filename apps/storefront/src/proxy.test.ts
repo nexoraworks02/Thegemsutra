@@ -105,3 +105,18 @@ describe("proxy: client test catalog (/test)", () => {
     expect(rewrittenTo(await proxy(req("http://localhost:3000/test/client")))).toMatch(/_demo-not-found$/);
   });
 });
+
+describe("proxy: photo-personalisation test pages", () => {
+  it("existing fixture passes; unknown handle (backend 404) and malformed handles get a genuine 404", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    expect(passedThrough(await proxy(req("http://localhost:3001/test/personalise/test-photo-name-necklace")))).toBe(true);
+    expect(passedThrough(await proxy(req("http://localhost:3001/test/personalise")))).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    expect(rewrittenTo(await proxy(req("http://localhost:3001/test/personalise/test-photo-nope-x")))).toMatch(/_demo-not-found$/);
+    expect(rewrittenTo(await proxy(req("http://localhost:3001/test/personalise/gs-nck-002")))).toMatch(/_demo-not-found$/);
+  });
+  it("production: 404 without the local flag", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(rewrittenTo(await proxy(req("http://localhost:3000/test/personalise/test-photo-name-necklace")))).toMatch(/_demo-not-found$/);
+  });
+});

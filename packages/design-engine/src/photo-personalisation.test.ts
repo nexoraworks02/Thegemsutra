@@ -141,6 +141,14 @@ describe("trusted line build + checkout verification (M2.2 model)", () => {
   it("an untouched line verifies at checkout", () => {
     expect(verifyTrustedPersonalisation(nameNecklace, line, { unit_price: 5300, quantity: 1 })).toEqual({ ok: true });
   });
+  it("object key order does not matter (databases re-order JSON keys), values still must match", () => {
+    const b = buildTrustedPersonalisation(initialsBand, { initials: "AS", inside: "Forever" });
+    if (!b.ok) throw new Error("build failed");
+    const reordered = JSON.parse(JSON.stringify({ ...b.line, values: { inside: b.line.values.inside, initials: b.line.values.initials } }));
+    expect(verifyTrustedPersonalisation(initialsBand, reordered, { unit_price: b.line.unit_price, quantity: 1 })).toEqual({ ok: true });
+    expect(verifyTrustedPersonalisation(initialsBand, { ...reordered, values: { inside: "Forevar", initials: "AS" } }, { unit_price: b.line.unit_price, quantity: 1 }).ok).toBe(false);
+  });
+
   it("every tampering or staleness refuses the order", () => {
     const cases: [string, unknown, { unit_price: number; quantity: number }, PhotoPersonalisationDef?][] = [
       ["lowered price on the line", line, { unit_price: 1, quantity: 1 }],

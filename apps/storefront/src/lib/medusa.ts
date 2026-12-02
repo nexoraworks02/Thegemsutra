@@ -65,6 +65,7 @@ export interface StoreLineItem {
     image_url?: string;
     product_path?: string;
     compare_at?: number | null;
+    photo_personalisation?: { kind: "photo-personalised"; product_id: string; values: Record<string, string>; preview: "photo-sample" } | null;
   } | null;
 }
 

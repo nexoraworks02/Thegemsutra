@@ -30,6 +30,7 @@ import {
   type ProductDef,
 } from "@jemsutra/design-engine";
 import { findVariantId, getDesign, listDesigns } from "./designs";
+import { PHOTO_KEY, verifyPhotoPersonalisedLine } from "./photo-personalisation";
 
 const IMAGE_URL = process.env.IMAGE_SERVICE_URL ?? "http://localhost:4100";
 
@@ -44,6 +45,7 @@ export const TRUSTED_LINE_METADATA_KEYS = [
   "image_url",
   "product_path",
   "line_ref",
+  PHOTO_KEY, // photo-personalised lines (src/lib/photo-personalisation.ts)
 ] as const;
 
 /**
@@ -90,6 +92,8 @@ export function reservedKeys(meta: unknown): string[] {
 export interface VariantClass {
   exists: boolean;
   personalised: boolean;
+  /** Product is a photo-personalised product (admin-written metadata); verified by its own rules. */
+  photo: boolean;
   sku: string | null;
   productId: string | null;
 }
@@ -111,7 +115,7 @@ export async function classifyVariants(container: MedusaContainer, variantIds: s
   for (const id of ids) {
     const v = (data as { id: string; sku?: string | null; product?: { id: string; metadata?: Record<string, unknown> | null } | null }[]).find((x) => x.id === id);
     if (!v) {
-      out.set(id, { exists: false, personalised: false, sku: null, productId: null });
+      out.set(id, { exists: false, personalised: false, photo: false, sku: null, productId: null });
       continue;
     }
     const sku = v.sku ?? null;
@@ -119,7 +123,9 @@ export async function classifyVariants(container: MedusaContainer, variantIds: s
       v.product?.metadata?.personalised === true ||
       (!!v.product?.id && designProducts.has(v.product.id)) ||
       (!!sku && styles.some((s) => sku === s || sku.startsWith(`${s}-`)));
-    out.set(id, { exists: true, personalised, sku, productId: v.product?.id ?? null });
+    // A design-linked product is always verified by the designer rules, never as a photo product.
+    const photo = v.product?.metadata?.photo_personalised === true && !(v.product?.id && designProducts.has(v.product.id));
+    out.set(id, { exists: true, personalised, photo, sku, productId: v.product?.id ?? null });
   }
   return out;
 }
@@ -173,6 +179,9 @@ export interface LineToVerify {
  * report every mismatch. An empty array means the line is exactly what the server would create.
  */
 export async function verifyPersonalisedLine(container: MedusaContainer, line: LineToVerify): Promise<string[]> {
+  // Photo-personalised products: chosen by the variant's product (trusted), never by line metadata.
+  const cls = line.variant_id ? (await classifyVariants(container, [line.variant_id])).get(line.variant_id) : undefined;
+  if (cls?.photo) return verifyPhotoPersonalisedLine(container, cls.productId, line);
   const problems: string[] = [];
   const meta = isPlainObject(line.metadata) ? line.metadata : null;
   if (!meta) return ["missing design data"];

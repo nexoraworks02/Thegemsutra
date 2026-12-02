@@ -66,12 +66,15 @@ export type OrderMix = "standard" | "personalised" | "mixed";
 type OrderLineLike = { metadata?: Record<string, unknown> | null };
 
 /**
- * What kind of order this is, from its lines. A personalised line carries the server-written
- * `style_code` metadata (set only by the designer route); every other line is standard jewelry.
+ * What kind of order this is, from its lines. A personalised line carries server-written metadata:
+ * `style_code` (designer route) or `photo_personalisation` (photo-personalisation route); every
+ * other line is standard jewelry.
  */
+const isPersonalisedLineMeta = (m: Record<string, unknown> | null | undefined) =>
+  (typeof m?.style_code === "string" && m.style_code !== "") || (!!m?.photo_personalisation && typeof m.photo_personalisation === "object");
 export function orderMix(items: OrderLineLike[] | null | undefined): OrderMix {
   const list = items ?? [];
-  const personalised = list.filter((i) => typeof i.metadata?.style_code === "string" && i.metadata.style_code !== "").length;
+  const personalised = list.filter((i) => isPersonalisedLineMeta(i.metadata)).length;
   if (personalised === 0) return "standard";
   return personalised === list.length ? "personalised" : "mixed";
 }

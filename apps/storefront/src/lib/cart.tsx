@@ -22,6 +22,8 @@ interface CartState {
   addDesign: (styleCode: string, config: DesignConfig, replaceLineId?: string) => Promise<void>;
   /** Standard product: variant + quantity only. Throws StoreError (e.g. not enough stock). */
   addVariant: (variantId: string, quantity: number) => Promise<StoreCart>;
+  /** Photo-personalised product: raw values only; the server validates, prices and writes the line. Throws StoreError. */
+  addPhotoPersonalised: (handle: string, values: Record<string, string>, replaceLineId?: string) => Promise<void>;
   /** Standard line quantity. Throws StoreError (e.g. not enough stock). */
   updateQuantity: (lineId: string, quantity: number) => Promise<void>;
   removeLine: (lineId: string) => Promise<void>;
@@ -115,6 +117,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [ensureCart],
   );
 
+  const addPhotoPersonalised = useCallback(
+    async (handle: string, values: Record<string, string>, replaceLineId?: string) => {
+      // Local development / test storefront only for now (synthetic fixtures). NODE_ENV is a build-time
+      // constant, so production builds contain no reference to this route.
+      if (process.env.NODE_ENV === "production") throw new Error("Photo personalisation is not available yet.");
+      const c = await ensureCart();
+      try {
+        await store(`/store/photo-personalisation/${encodeURIComponent(handle)}/cart-items`, { body: { cart_id: c.id, values, replace_line_id: replaceLineId } });
+      } finally {
+        setCart(await fetchCart(c.id));
+      }
+    },
+    [ensureCart],
+  );
+
   const updateQuantity = useCallback(
     async (lineId: string, quantity: number) => {
       if (!cart) return;
@@ -169,12 +186,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       count: cart?.items?.reduce((n, i) => n + i.quantity, 0) ?? 0,
       addDesign,
       addVariant,
+      addPhotoPersonalised,
       updateQuantity,
       removeLine,
       refresh,
       reset,
     }),
-    [cart, ready, addDesign, addVariant, updateQuantity, removeLine, refresh, reset],
+    [cart, ready, addDesign, addVariant, addPhotoPersonalised, updateQuantity, removeLine, refresh, reset],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

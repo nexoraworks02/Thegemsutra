@@ -50,6 +50,20 @@ export async function proxy(request: NextRequest) {
         // Backend unreachable: let the page render its "test store not reachable" message.
       }
     }
+    if (decision.action === "check-photo-handle") {
+      if (!isLoopbackBackend(MEDUSA_URL)) return notFound(request);
+      try {
+        // The backend serves only eligible synthetic fixtures with a valid confirmed definition (else 404).
+        const r = await fetch(`${MEDUSA_URL}/store/photo-personalisation/${decision.handle}`, {
+          headers: { "x-publishable-api-key": PUBLISHABLE_KEY },
+          cache: "no-store",
+          signal: AbortSignal.timeout(1500),
+        });
+        if (r.status === 404) return notFound(request);
+      } catch {
+        // Backend unreachable: the page explains.
+      }
+    }
     const res = NextResponse.next();
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
     return res;

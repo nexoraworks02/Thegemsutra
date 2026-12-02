@@ -18,6 +18,8 @@
  *   npm run m2test -- client <plan|apply|cleanup-plan|cleanup> [--batch n|all] [--reset-stock] [--accept-image-changes]
  *                                  real client products in batches (test listings), test DB only
  *   npm run m2test -- client-test  gallery / price / stock / cart tests for those products
+ *   npm run m2test -- photo-fixtures  synthetic photo-personalised test products (not client products)
+ *   npm run m2test -- photo-test   photo-personalisation route / cart / checkout / workshop tests
  *   npm run m2test -- backend      test backend on 127.0.0.1:9001
  *   npm run m2test -- storefront   test storefront on 127.0.0.1:3001
  *   npm run m2test -- verify       read-only comparison of the original and the test database
@@ -359,6 +361,21 @@ const commands = {
   async fixtures() {
     const { test } = await guardedDatabase();
     process.exit(await run("npx", ["medusa", "exec", "./src/scripts/m2test-fixtures.ts"], BACKEND, childEnv(test)));
+  },
+
+  /** Synthetic photo-personalised products (test fixtures, not client products) - test database only. */
+  async "photo-fixtures"() {
+    const { test } = await guardedDatabase();
+    process.exit(await run("npx", ["medusa", "exec", "./src/scripts/m2test-photo-fixtures.ts"], BACKEND, childEnv({ ...test, M2TEST_WRITES: "allowed-by-launcher" })));
+  },
+
+  /** Photo-personalisation tests: route, pricing, cart, tampering, checkout integrity, workshop data. */
+  async "photo-test"() {
+    const s = await guardedDatabase();
+    const c = await testBackendChecks(s);
+    c.orExit();
+    const env = { ...process.env, M2TEST_DATABASE_URL: s.test.DATABASE_URL, M2TEST_PUBLISHABLE_KEY: s.sfTest.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY };
+    process.exit(await run("node", ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(ROOT, "scripts", "m2test-photo-personalisation.test.mjs")], ROOT, env));
   },
 
   /** Workflow-level hook checks (Medusa workflows called directly, no HTTP), test database only. */
@@ -724,6 +741,8 @@ function storefrontChecks({ sfTest, sfMain, test }) {
   c.expect(key !== sfMain.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY, "publishable key differs from the normal storefront's");
   c.expect(sfTest.REVALIDATE_SECRET === test.REVALIDATE_SECRET && sfTest.REVALIDATE_SECRET !== sfMain.REVALIDATE_SECRET, "revalidate secret pairs only with the test backend");
   c.expect(sfTest.NEXT_DIST_DIR === EXPECT.nextDist, `NEXT_DIST_DIR is ${EXPECT.nextDist}`, sfTest.NEXT_DIST_DIR);
+  c.expect(sfTest.NEXT_PUBLIC_TEST_STOREFRONT === "true", "NEXT_PUBLIC_TEST_STOREFRONT=true (synthetic-details-only checkout)", sfTest.NEXT_PUBLIC_TEST_STOREFRONT ?? "missing");
+  c.expect(sfMain.NEXT_PUBLIC_TEST_STOREFRONT !== "true", "the normal storefront is not in test-checkout mode");
   return c;
 }
 

@@ -58,3 +58,15 @@ describe("build-time exclusion", () => {
     for (const f of files) expect(f, f).toMatch(/\.client\.tsx$/);
   });
 });
+
+describe("photo-personalisation test routes", () => {
+  it("allows the list and well-formed fixture handles (checked against the backend)", () => {
+    expect(clientRouteDecision("/test/personalise").action).toBe("allow");
+    expect(clientRouteDecision("/test/personalise/test-photo-name-necklace")).toEqual({ action: "check-photo-handle", handle: "test-photo-name-necklace" });
+  });
+  it("refuses client products, traversal and malformed handles", () => {
+    for (const p of ["/test/personalise/gs-nck-002", "/test/personalise/test-photo-x", "/test/personalise/..%2Fetc", "/test/personalise/test-photo-name-necklace/x", "/test/personalise/TEST-PHOTO-NAME"]) {
+      expect(clientRouteDecision(p).action, p).toBe("not-found");
+    }
+  });
+});

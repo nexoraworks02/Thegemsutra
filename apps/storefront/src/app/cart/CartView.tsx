@@ -9,8 +9,10 @@ import { CLIENT_HANDLE_RE, clientProductPath, isClientTestLine } from "@/lib/cli
 import { StoreError, store, type StoreLineItem } from "@/lib/medusa";
 import { cartErrorMessage } from "@/lib/shop-shared";
 
-/** Personalised lines carry server-written design metadata; everything else is a standard product. */
-export const isPersonalisedLine = (line: StoreLineItem) => !!line.metadata?.style_code;
+/** Personalised lines carry server-written design metadata (designer or photo personalisation); everything else is standard. */
+export const isPersonalisedLine = (line: StoreLineItem) => !!line.metadata?.style_code || !!line.metadata?.photo_personalisation;
+/** Photo-personalised: the image is an example photo, not a preview of the customer's piece. */
+export const isPhotoPersonalisedLine = (line: StoreLineItem) => !!line.metadata?.photo_personalisation;
 
 export function CartView() {
   const { cart, ready, removeLine, updateQuantity } = useCart();
@@ -136,7 +138,8 @@ export function CartLine({
           </h2>
           <p className="font-medium whitespace-nowrap">{formatMoney(line.unit_price * line.quantity)}</p>
         </div>
-        {testLine && <TestOnlyTag className="mt-1" />}
+        {(testLine || isPhotoPersonalisedLine(line)) && <TestOnlyTag className="mt-1" />}
+        {isPhotoPersonalisedLine(line) && <p className="mt-1 text-xs text-muted">Photo shows an example - your piece is made with exactly the details below.</p>}
         {!personalised && (
           <p className="mt-1 text-xs text-muted">
             {line.variant_title && !/^Test option /.test(line.variant_title) ? `${line.variant_title} · ` : ""}

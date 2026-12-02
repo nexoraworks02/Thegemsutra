@@ -14,6 +14,8 @@ describe("order confirmation wording", () => {
     expect(orderMix([{ metadata: { style_code: "" } }])).toBe("standard");
     expect(orderMix([])).toBe("standard");
     expect(orderMix(null)).toBe("standard");
+    expect(orderMix([{ metadata: { photo_personalisation: { kind: "photo-personalised" } } }])).toBe("personalised");
+    expect(orderMix([{ metadata: { photo_personalisation: { kind: "photo-personalised" } } }, earrings])).toBe("mixed");
   });
 
   it("personalised orders keep the existing workshop message unchanged", () => {

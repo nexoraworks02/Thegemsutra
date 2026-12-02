@@ -61,18 +61,40 @@ async function loadCartItems(req: MedusaRequest, cartId: string) {
   return cart;
 }
 
+/**
+ * Isolated M2 TEST database only: customer emails must use the reserved example.test domain, so
+ * real customer details never end up in test orders or the test outbox. Keyed to the test database
+ * name the launcher enforces, so it can never apply to a real store.
+ */
+export const syntheticEmailsOnly = (env: NodeJS.ProcessEnv = process.env) => env.DB_NAME === "jemsutra_m2test";
+export const SYNTHETIC_EMAIL_RE = /^[^\s@]+@example\.test$/i;
+function assertSyntheticEmail(email: unknown) {
+  if (email === undefined || email === null || !syntheticEmailsOnly()) return;
+  if (typeof email !== "string" || !SYNTHETIC_EMAIL_RE.test(email.trim())) {
+    throw new CartPolicyError("Test environment: use a synthetic address ending in @example.test - never real customer details.");
+  }
+}
+
 /** POST /store/carts - no personalised items, no client metadata on items or cart. */
 const createCart = guard(async (req) => {
   const b = body(req);
   const p = metadataProblems(b.metadata, CART_METADATA_ALLOWLIST, "Cart");
   if (p) throw new CartPolicyError(p);
+  assertSyntheticEmail(b.email);
   await assertStandardItems(req, b.items);
 });
 
 /** POST /store/carts/:id - no client cart metadata (it is copied onto the order). */
 const updateCart = guard(async (req) => {
-  const p = metadataProblems(body(req).metadata, CART_METADATA_ALLOWLIST, "Cart");
+  const b = body(req);
+  const p = metadataProblems(b.metadata, CART_METADATA_ALLOWLIST, "Cart");
   if (p) throw new CartPolicyError(p);
+  assertSyntheticEmail(b.email);
+});
+
+/** POST /store/customers - test environment: synthetic addresses only. */
+const createCustomer = guard(async (req) => {
+  assertSyntheticEmail(body(req).email);
 });
 
 /** POST /store/carts/:id/line-items - standard variants only, allowlisted metadata only. */
@@ -113,5 +135,6 @@ export default defineMiddlewares({
     { matcher: "/store/carts/:id/line-items", method: ["POST"], middlewares: [addLineItem] },
     { matcher: "/store/carts/:id/line-items/:line_id", method: ["POST"], middlewares: [updateLineItem] },
     { matcher: "/store/carts/:id/line-items/:line_id", method: ["DELETE"], middlewares: [deleteLineItem] },
+    { matcher: "/store/customers", method: ["POST"], middlewares: [createCustomer] },
   ],
 });
