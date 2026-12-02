@@ -27,6 +27,16 @@ export default function config(phase: string): NextConfig {
       if (platform) throw new Error(`${flag}=true is for local builds only; refusing to build on a hosting platform (${platform} is set). Remove the variable.`);
     }
   }
+  // CLIENT REVIEW PREVIEW (`page.review.tsx`: static snapshot collection, no backend, protected by Proxy).
+  // Both flags must agree, and a review build may never include any local test/demo/dev pages.
+  const reviewMode = process.env.REVIEW_MODE === "true";
+  if (reviewMode !== (process.env.NEXT_PUBLIC_REVIEW_MODE === "true")) {
+    throw new Error("REVIEW_MODE and NEXT_PUBLIC_REVIEW_MODE must both be \"true\" (or both unset).");
+  }
+  if (reviewMode) {
+    const mixed = ["ENABLE_TRYON_DEMO", "ENABLE_DEMO_CATALOG", "ENABLE_CLIENT_TEST_CATALOG", "NEXT_PUBLIC_TEST_STOREFRONT"].filter((k) => process.env[k] === "true");
+    if (mixed.length) throw new Error(`A review build cannot also enable ${mixed.join(", ")}.`);
+  }
   const imageOrigin = new URL(process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:4100").origin;
   // Separate build folder for the isolated M2 test storefront (NEXT_DIST_DIR=.next-m2test), so it can
   // run next to the normal dev server. Only ".next" or ".next-<name>" is accepted.
@@ -34,7 +44,7 @@ export default function config(phase: string): NextConfig {
   if (!/^\.next(-[a-z0-9]+)?$/.test(distDir)) throw new Error(`NEXT_DIST_DIR must be ".next" or ".next-<name>", got "${distDir}".`);
   return {
     distDir,
-    pageExtensions: [...(devPages ? ["dev.tsx"] : []), ...(demoCatalog ? ["demo.tsx"] : []), ...(clientTestCatalog ? ["client.tsx"] : []), "tsx", "ts", "jsx", "js"],
+    pageExtensions: [...(reviewMode ? ["review.tsx"] : []), ...(devPages ? ["dev.tsx"] : []), ...(demoCatalog ? ["demo.tsx"] : []), ...(clientTestCatalog ? ["client.tsx"] : []), "tsx", "ts", "jsx", "js"],
     async headers() {
       const rules = [];
       // MediaPipe Tasks Vision always sends usage metrics to Google (odml.pa.googleapis.com)
@@ -48,6 +58,9 @@ export default function config(phase: string): NextConfig {
       }
       if (demoCatalog) {
         rules.push({ source: "/demo/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] });
+      }
+      if (reviewMode) {
+        rules.push({ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] });
       }
       if (clientTestCatalog) {
         rules.push({ source: "/test/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] });

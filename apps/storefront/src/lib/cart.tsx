@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { DesignConfig } from "@jemsutra/design-engine";
 import { store, type StoreCart } from "./medusa";
+import { REVIEW_UI } from "./review";
 
 /**
  * Bag backed by the Medusa cart. The browser only keeps the cart id.
@@ -68,7 +69,34 @@ async function createCart(): Promise<StoreCart> {
   return cart;
 }
 
+/** Client review preview: no cart, no backend calls (REVIEW_UI is a build-time constant). */
+const REVIEW_CART: CartState = {
+  cart: null,
+  ready: true,
+  count: 0,
+  addDesign: async () => {
+    throw new Error("Shopping is switched off in the review preview.");
+  },
+  addVariant: async () => {
+    throw new Error("Shopping is switched off in the review preview.");
+  },
+  addPhotoPersonalised: async () => {
+    throw new Error("Shopping is switched off in the review preview.");
+  },
+  updateQuantity: async () => {
+    throw new Error("Shopping is switched off in the review preview.");
+  },
+  removeLine: async () => {},
+  refresh: async () => null,
+  reset: () => {},
+};
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  if (REVIEW_UI) return <CartContext.Provider value={REVIEW_CART}>{children}</CartContext.Provider>;
+  return <LiveCartProvider>{children}</LiveCartProvider>;
+}
+
+function LiveCartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<StoreCart | null>(null);
   const [ready, setReady] = useState(false);
   const creating = useRef<Promise<StoreCart> | null>(null);

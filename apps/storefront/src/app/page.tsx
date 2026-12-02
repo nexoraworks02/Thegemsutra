@@ -3,6 +3,8 @@ import { PRODUCTS, normalizeConfig } from "@jemsutra/design-engine";
 import { ProductCard } from "@/components/ProductCard";
 import { getDesigns } from "@/lib/designs";
 import { designImageUrl, productPath } from "@/lib/media";
+import { ReviewHome } from "@/components/review/ReviewHome";
+import { isReviewMode } from "@/lib/review";
 
 const TRUST = [
   "Designed by you",
@@ -20,6 +22,8 @@ const STEPS = [
 ];
 
 export default async function HomePage() {
+  // Client review preview: static snapshot homepage (no backend, no image service).
+  if (isReviewMode()) return <ReviewHome />;
   const designs = await getDesigns();
   // Hero shows the two-name ring when available (falls back to the first design).
   const hero = designs.find((d) => d.styleCode === "JS0001") ?? designs[0] ?? PRODUCTS[0]!;

@@ -15,6 +15,8 @@ export const DESIGNS_TAG = "designs";
 export async function getDesigns(): Promise<ProductDef[]> {
   "use cache";
   cacheTag(DESIGNS_TAG);
+  // Client review preview: no backend exists; the designer pages are switched off there.
+  if (process.env.REVIEW_MODE === "true") return [];
   try {
     const r = await fetch(`${MEDUSA_URL}/store/designs`, { headers: { "x-publishable-api-key": PUBLISHABLE_KEY } });
     if (!r.ok) throw new Error(`status ${r.status}`);

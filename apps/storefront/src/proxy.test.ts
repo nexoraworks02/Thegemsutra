@@ -120,3 +120,63 @@ describe("proxy: photo-personalisation test pages", () => {
     expect(rewrittenTo(await proxy(req("http://localhost:3000/test/personalise/test-photo-name-necklace")))).toMatch(/_demo-not-found$/);
   });
 });
+
+describe("proxy: client review preview builds", () => {
+  const auth = (u: string, p: string) => ({ authorization: `Basic ${Buffer.from(`${u}:${p}`).toString("base64")}` });
+  const setReview = async (configured = true) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("REVIEW_MODE", "true");
+    if (configured) {
+      vi.stubEnv("REVIEW_ACCESS_USER", "client");
+      vi.stubEnv("REVIEW_ACCESS_PASSWORD_SHA256", (await import("node:crypto")).createHash("sha256").update("s3cret-pass").digest("hex"));
+    } else {
+      vi.stubEnv("REVIEW_ACCESS_USER", "");
+      vi.stubEnv("REVIEW_ACCESS_PASSWORD_SHA256", "");
+    }
+  };
+  it("refuses everyone (503) when access is not configured", async () => {
+    await setReview(false);
+    const res = await proxy(req("https://preview.example/collection", auth("client", "s3cret-pass")));
+    expect(res.status).toBe(503);
+  });
+  it("asks for credentials (401) on every page and photo without them", async () => {
+    await setReview();
+    for (const u of ["/", "/collection", "/collection/gs-ear-003", "/review-assets/ph_0123456789abcdef/w800-0123456789.webp"]) {
+      const res = await proxy(req(`https://preview.example${u}`));
+      expect(res.status, u).toBe(401);
+      expect(res.headers.get("www-authenticate")).toMatch(/Basic/);
+    }
+    expect((await proxy(req("https://preview.example/", auth("client", "wrong")))).status).toBe(401);
+  });
+  it("passes authorised requests with noindex, and switches off commerce / test / demo routes", async () => {
+    await setReview();
+    const ok = await proxy(req("https://preview.example/collection", auth("client", "s3cret-pass")));
+    expect(passedThrough(ok)).toBe(true);
+    expect(ok.headers.get("x-robots-tag")).toMatch(/noindex/);
+    for (const u of ["/cart", "/checkout", "/order/x", "/products/JS0001/twin-hearts-birthstone-ring", "/api/revalidate", "/test/client", "/demo/catalog"]) {
+      expect(rewrittenTo(await proxy(req(`https://preview.example${u}`, auth("client", "s3cret-pass")))), u).toMatch(/\/review-unavailable$/);
+    }
+  });
+  it("non-review builds: ordinary pages pass straight through, /test and /demo rules unchanged", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(passedThrough(await proxy(req("http://localhost:3000/")))).toBe(true);
+    expect(passedThrough(await proxy(req("http://localhost:3000/cart")))).toBe(true);
+    expect(rewrittenTo(await proxy(req("http://localhost:3000/test/client")))).toMatch(/_demo-not-found$/);
+  });
+});
+
+describe("proxy: review snapshot product handles", () => {
+  it("unknown products get a genuine 404; known products pass", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("REVIEW_MODE", "true");
+    vi.stubEnv("REVIEW_ACCESS_USER", "client");
+    vi.stubEnv("REVIEW_ACCESS_PASSWORD_SHA256", (await import("node:crypto")).createHash("sha256").update("pw-123456").digest("hex"));
+    vi.stubEnv("REVIEW_CATALOG_B64", Buffer.from(JSON.stringify({ products: [{ handle: "gs-ear-003" }] })).toString("base64"));
+    vi.resetModules();
+    const { proxy: fresh } = await import("./proxy");
+    const h = { authorization: `Basic ${Buffer.from("client:pw-123456").toString("base64")}` };
+    expect(passedThrough(await fresh(req("https://preview.example/collection/gs-ear-003", h)))).toBe(true);
+    expect(rewrittenTo(await fresh(req("https://preview.example/collection/gs-nope-001", h)))).toMatch(/_demo-not-found$/);
+    expect(rewrittenTo(await fresh(req("https://preview.example/collection/..%2Fetc", h)))).toMatch(/_demo-not-found$/);
+  });
+});

@@ -2,7 +2,7 @@
  * Minimal client for the Medusa Store API.
  * The publishable key is public by design (it only identifies the sales channel).
  */
-export const MEDUSA_URL = process.env.NEXT_PUBLIC_MEDUSA_URL ?? "http://localhost:9000";
+export const MEDUSA_URL = process.env.NEXT_PUBLIC_MEDUSA_URL ?? (process.env.NEXT_PUBLIC_REVIEW_MODE === "true" ? "" : "http://localhost:9000");
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "";
 
 export class StoreError extends Error {

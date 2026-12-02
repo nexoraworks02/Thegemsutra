@@ -17,3 +17,7 @@ services/image/.demo-catalog/
 
 # Isolated M2 test storefront build folder
 .next-*/
+
+# Client review preview: catalog snapshot and authorised photo derivatives (never committed)
+apps/storefront/review-data/
+apps/storefront/public/review-assets/

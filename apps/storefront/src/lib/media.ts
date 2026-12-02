@@ -1,6 +1,6 @@
 import { configToQuery, type DesignConfig, type ProductDef } from "@jemsutra/design-engine";
 
-export const IMAGE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:4100";
+export const IMAGE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? (process.env.NEXT_PUBLIC_REVIEW_MODE === "true" ? "" : "http://localhost:4100");
 
 /** URL of the personalised product image for a design. */
 export function designImageUrl(
