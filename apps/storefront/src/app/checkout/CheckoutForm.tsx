@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
 import { formatMoney } from "@jemsutra/design-engine";
 import { isPersonalisedLine, isPhotoPersonalisedLine } from "@/app/cart/CartView";
 import { TestOnlyTag } from "@/components/shop/TestOnlyTag";
@@ -58,22 +58,29 @@ export function CheckoutForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [placing, setPlacing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [optionsState, setOptionsState] = useState<"loading" | "ok" | "empty" | "error">("loading");
+  const [optionsTry, setOptionsTry] = useState(0);
 
   useEffect(() => {
     if (!cart) return;
+    setOptionsState("loading");
     store<{ shipping_options: StoreShippingOption[] }>(`/store/shipping-options?cart_id=${cart.id}`)
       .then(({ shipping_options }) => {
         const sorted = [...shipping_options].sort((a, b) => a.amount - b.amount);
         setOptions(sorted);
         setOptionId((cur) => cur || sorted[0]?.id || "");
+        setOptionsState(sorted.length ? "ok" : "empty");
       })
-      .catch(() => setOptions([]));
-  }, [cart?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => {
+        setOptions([]);
+        setOptionsState("error");
+      });
+  }, [cart?.id, optionsTry]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready) return <div className="mt-8 h-64 bg-sand animate-pulse rounded-sm" />;
+  if (!ready) return <div key="bag-loading" className="mt-10 h-64 bg-sand animate-pulse rounded-sm" role="status" aria-busy="true"><span className="sr-only">Loading your bag…</span></div>;
   if (!cart || cart.items.length === 0) {
     return (
-      <div className="mt-10 border border-line bg-paper p-10 text-center">
+      <div key="bag-empty" className="mt-10 min-h-64 flex flex-col items-center justify-center border border-line bg-paper p-10 text-center">
         <p className="text-muted">Your bag is empty.</p>
         <Link href="/#collection" className="btn-primary mt-6 px-7 py-3">Start designing</Link>
       </div>
@@ -91,11 +98,11 @@ export function CheckoutForm() {
     const er: Partial<Record<keyof Form, string>> = {};
     if (!/^\S+@\S+\.\S+$/.test(form.email)) er.email = "Enter a valid email address.";
     else if (TEST_STOREFRONT && !SYNTHETIC_EMAIL.test(form.email.trim())) er.email = "Test checkout: use a synthetic address ending in @example.test.";
-    if (!form.first_name.trim()) er.first_name = "Required.";
-    if (!form.last_name.trim()) er.last_name = "Required.";
+    if (!form.first_name.trim()) er.first_name = "Enter your first name.";
+    if (!form.last_name.trim()) er.last_name = "Enter your last name.";
     if (!PK_PHONE.test(form.phone.replace(/[\s-]/g, ""))) er.phone = "Enter a mobile number like 03001234567.";
     if (form.address_1.trim().length < 5) er.address_1 = "Enter your full street address.";
-    if (!form.city.trim()) er.city = "Required.";
+    if (!form.city.trim()) er.city = "Enter your city.";
     setErrors(er);
     return Object.keys(er).length === 0;
   };
@@ -104,7 +111,11 @@ export function CheckoutForm() {
     e.preventDefault();
     if (submitting.current) return; // no duplicate orders from double clicks
     setFailure(null);
-    if (!validate()) return;
+    if (!validate()) {
+      // Move keyboard / screen-reader focus to the first field that needs attention.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('form [aria-invalid="true"]')?.focus());
+      return;
+    }
     if (!optionId) {
       setFailure("Please choose a delivery option.");
       return;
@@ -220,7 +231,22 @@ export function CheckoutForm() {
         <fieldset>
           <legend className="eyebrow text-brand mb-4">3 · Delivery</legend>
           <div className="space-y-2">
-            {options.length === 0 && <p className="text-sm text-muted">Loading delivery options...</p>}
+            {optionsState === "loading" && (
+              // Same height as two option rows, so the page does not shift when they arrive.
+              <div aria-busy="true" aria-label="Loading delivery options" className="space-y-2">
+                <div className="h-[68px] rounded-sm bg-sand animate-pulse" />
+                <div className="h-[68px] rounded-sm bg-sand animate-pulse" />
+              </div>
+            )}
+            {optionsState === "error" && (
+              <div role="alert" className="border border-sale/40 bg-blush-tint p-4 text-sm">
+                <p>We couldn&apos;t load the delivery options.</p>
+                <button type="button" onClick={() => setOptionsTry((n) => n + 1)} className="mt-2 text-brand underline underline-offset-4 hover:text-ink">
+                  Try again
+                </button>
+              </div>
+            )}
+            {optionsState === "empty" && <p role="alert" className="text-sm text-sale">Delivery isn&apos;t available for this order yet. Please contact us.</p>}
             {options.map((o) => (
               <label key={o.id} className={`flex items-start gap-3 p-4 cursor-pointer rounded-sm option ${optionId === o.id ? "option-active" : ""}`}>
                 <input type="radio" name="shipping" checked={optionId === o.id} onChange={() => setOptionId(o.id)} className="mt-1 accent-[var(--brand)]" />
@@ -293,11 +319,21 @@ function input(error?: string) {
 }
 
 function Field({ label, error, hint, className, children }: { label: string; error?: string; hint?: string; className?: string; children: React.ReactNode }) {
+  const id = useId();
+  const noteId = error || hint ? `${id}-note` : undefined;
+  // Tie the message to the field for screen readers and mark invalid fields.
+  const control = isValidElement<{ "aria-invalid"?: boolean; "aria-describedby"?: string }>(children)
+    ? cloneElement(children, { "aria-invalid": error ? true : undefined, "aria-describedby": noteId })
+    : children;
   return (
     <label className={`block ${className ?? ""}`}>
       <span className="block text-xs text-muted mb-1">{label}</span>
-      {children}
-      {error ? <span className="block mt-1 text-xs text-sale">{error}</span> : hint ? <span className="block mt-1 text-xs text-muted">{hint}</span> : null}
+      {control}
+      {error ? (
+        <span id={noteId} className="block mt-1 text-xs text-sale">{error}</span>
+      ) : hint ? (
+        <span id={noteId} className="block mt-1 text-xs text-muted">{hint}</span>
+      ) : null}
     </label>
   );
 }

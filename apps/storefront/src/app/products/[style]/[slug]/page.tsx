@@ -7,6 +7,9 @@ import { getDesign, getDesigns } from "@/lib/designs";
 import { Designer } from "@/components/designer/Designer";
 import { designImageUrl } from "@/lib/media";
 import { BRAND_NAME, SITE_OPEN_GRAPH } from "@/lib/brand";
+import { jsonLd, siteUrl } from "@/lib/site";
+
+const TYPE_LABEL: Record<string, string> = { ring: "Rings", necklace: "Necklaces", bracelet: "Bracelets", earring: "Earrings" };
 
 export async function generateStaticParams() {
   // Pre-render published designs. Cache Components needs at least one route, so if the
@@ -20,10 +23,14 @@ export async function generateMetadata(props: PageProps<"/products/[style]/[slug
   const { style } = await props.params;
   const product = await getDesign(style);
   if (!product) return {};
+  const image = designImageUrl(product, defaultConfig(product), { width: 1200 });
   return {
     title: product.name,
     description: product.description,
-    openGraph: { ...SITE_OPEN_GRAPH, title: product.name, description: product.description, images: [designImageUrl(product, defaultConfig(product), { width: 1200 })] },
+    // One canonical URL per design: the designer's option query strings (?m=...&s1=...) are views of it.
+    ...(siteUrl() ? { alternates: { canonical: `/products/${product.styleCode}/${product.slug}` } } : {}),
+    openGraph: { ...SITE_OPEN_GRAPH, title: product.name, description: product.description, images: [{ url: image, alt: product.name }] },
+    twitter: { card: "summary_large_image", title: product.name, description: product.description, images: [image] },
   };
 }
 
@@ -46,7 +53,7 @@ async function ProductContent({ params }: { params: PageProps<"/products/[style]
   const product = await getDesign(style);
   if (!product) notFound();
 
-  const jsonLd = {
+  const productLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
@@ -63,13 +70,32 @@ async function ProductContent({ params }: { params: PageProps<"/products/[style]
     },
   };
 
+  const base = siteUrl();
+  const category = TYPE_LABEL[product.type] ?? "Jewelry";
+  const breadcrumbLd = base
+    ? {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: new URL("/", base).toString() },
+          { "@type": "ListItem", position: 2, name: product.name, item: new URL(`/products/${product.styleCode}/${product.slug}`, base).toString() },
+        ],
+      }
+    : null;
+
   return (
     <>
       <nav aria-label="Breadcrumb" className="text-xs text-muted mb-6">
-        <Link href="/" className="hover:text-brand">Home</Link> / <Link href="/#collection" className="hover:text-brand">{{ ring: "Rings", necklace: "Necklaces", bracelet: "Bracelets", earring: "Earrings" }[product.type]}</Link> /{" "}
-        <span className="text-ink">{product.name}</span>
+        <ol className="flex flex-wrap items-center gap-x-1.5">
+          <li><Link href="/" className="hover:text-brand">Home</Link></li>
+          <li aria-hidden>/</li>
+          <li><Link href="/#collection" className="hover:text-brand">{category}</Link></li>
+          <li aria-hidden>/</li>
+          <li><span aria-current="page" className="text-ink">{product.name}</span></li>
+        </ol>
       </nav>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productLd) }} />
+      {breadcrumbLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbLd) }} />}
       <Suspense fallback={<DesignerFallback name={product.name} />}>
         <Designer product={product} />
       </Suspense>

@@ -90,6 +90,8 @@ export function ImageGallery({ images, title, sizes = "(min-width: 1024px) 50vw,
           srcSet={current.srcSet}
           sizes={current.srcSet ? sizes : undefined}
           alt={current.alt}
+          fetchPriority={index === 0 ? "high" : "auto"}
+          decoding="async"
           className="h-full w-full object-contain transition-transform duration-200 ease-out"
           style={hover ? { transform: "scale(2)", transformOrigin: `${hover.x}% ${hover.y}%` } : undefined}
         />

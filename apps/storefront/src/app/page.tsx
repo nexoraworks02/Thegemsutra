@@ -5,6 +5,14 @@ import { getDesigns } from "@/lib/designs";
 import { designImageUrl, productPath } from "@/lib/media";
 import { ReviewHome } from "@/components/review/ReviewHome";
 import { isReviewMode } from "@/lib/review";
+import { BRAND_NAME, LOGO_ASSETS } from "@/lib/brand";
+import type { Metadata } from "next";
+import { jsonLd, siteUrl } from "@/lib/site";
+
+// Canonical homepage URL only for the real public origin (never in review mode or local builds).
+export function generateMetadata(): Metadata {
+  return !isReviewMode() && siteUrl() ? { alternates: { canonical: "/" } } : {};
+}
 
 const TRUST = [
   "Designed by you",
@@ -34,8 +42,24 @@ export default async function HomePage() {
     font: "script",
   });
 
+  // Organization + WebSite structured data, only for the real public origin (never a preview host).
+  const base = siteUrl();
+  const orgLd = base
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: BRAND_NAME,
+          url: base.toString(),
+          logo: new URL(LOGO_ASSETS.onLight?.src ?? "/favicon.ico", base).toString(),
+        },
+        { "@context": "https://schema.org", "@type": "WebSite", name: BRAND_NAME, url: base.toString() },
+      ]
+    : null;
+
   return (
     <>
+      {orgLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(orgLd) }} />}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-16 grid gap-10 lg:grid-cols-2 items-center">
         <div>
           <p className="eyebrow text-brand">Personalized fine jewelry</p>
@@ -59,8 +83,14 @@ export default async function HomePage() {
           {/* eslint-disable-next-line @next/next/no-img-element -- rendered by the image service */}
           <img
             src={designImageUrl(hero, heroConfig, { width: 1200 })}
+            srcSet={[600, 900, 1200].map((w) => `${designImageUrl(hero, heroConfig, { width: w })} ${w}w`).join(", ")}
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            width={1200}
+            height={900}
+            fetchPriority="high"
+            decoding="async"
             alt="Twin Hearts ring in 14K yellow gold with ruby and sapphire, engraved Ayesha and Hamza"
-            className="w-full rounded-sm tile shadow-soft"
+            className="w-full h-auto aspect-[4/3] rounded-sm tile shadow-soft"
           />
           <p className="absolute bottom-4 left-4 bg-ivory/90 border border-line px-3 py-2 text-xs text-muted">
             Live preview · 14K gold · Ruby & Sapphire · &ldquo;Ayesha&rdquo; & &ldquo;Hamza&rdquo;
@@ -78,7 +108,7 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
+      <section id="how-it-works" className="mx-auto max-w-7xl px-4 sm:px-6 py-20 scroll-mt-32">
         <p className="eyebrow text-brand text-center">How it works</p>
         <h2 className="mt-3 text-3xl sm:text-4xl text-center">Designed by you, made by hand</h2>
         <div className="mt-12 grid gap-8 sm:grid-cols-3">

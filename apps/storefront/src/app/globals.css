@@ -200,3 +200,24 @@ h1, h2, h3, .font-serif {
   .marquee-track { animation: none; }
   .btn-primary, .btn-secondary, .field, .option, .option-quiet { transition: none; }
 }
+
+/* Skip link: hidden until focused with the keyboard, then shown above the header. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  background: var(--brand);
+  color: var(--white);
+  padding: 0.6rem 1rem;
+  font-size: 14px;
+  border-radius: 2px;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Mobile menu (native <details>): hide the default disclosure marker. */
+.mobile-menu > summary::-webkit-details-marker {
+  display: none;
+}

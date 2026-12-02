@@ -33,6 +33,11 @@ export function ProductCard({ product }: { product: ProductDef }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- images are rendered + sized by the image service */}
         <img
           src={designImageUrl(product, config, { width: 600 })}
+          srcSet={[400, 600, 900].map((w) => `${designImageUrl(product, config, { width: w })} ${w}w`).join(", ")}
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          width={600}
+          height={450}
+          decoding="async"
           alt={`${product.name} in ${METAL_BY_CODE[config.metal]?.name ?? ""}`}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           loading="lazy"

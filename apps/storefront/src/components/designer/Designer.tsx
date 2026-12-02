@@ -1,5 +1,8 @@
 "use client";
 
+// The script engraving font is only used by the designer preview, so it loads with this page only.
+import "@fontsource/great-vibes/400.css";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -362,7 +365,8 @@ function Gallery({ product, config }: { product: ProductDef; config: DesignConfi
   return (
     <div className="lg:sticky lg:top-32 self-start">
       <div className="relative aspect-[4/3] overflow-hidden rounded-sm tile">
-        <img src={shown} alt={`${product.name} - your design`} className="h-full w-full object-cover" />
+        {/* LCP image of the product page: reserve its 4:3 box and fetch it first. */}
+        <img src={shown} alt={`${product.name} - your design`} width={1200} height={900} fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
         {loading && (
           <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-brand animate-ping" aria-label="Updating preview" />
         )}

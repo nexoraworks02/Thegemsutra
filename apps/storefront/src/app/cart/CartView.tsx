@@ -21,12 +21,12 @@ export function CartView() {
   const inFlight = useRef(false);
 
   if (!ready) {
-    return <div className="mt-8 h-40 bg-sand animate-pulse rounded-sm" />;
+    return <div key="bag-loading" className="mt-10 h-64 bg-sand animate-pulse rounded-sm" role="status" aria-busy="true"><span className="sr-only">Loading your bag…</span></div>;
   }
 
   if (!cart || cart.items.length === 0) {
     return (
-      <div className="mt-10 border border-line bg-paper p-10 text-center">
+      <div key="bag-empty" className="mt-10 min-h-64 flex flex-col items-center justify-center border border-line bg-paper p-10 text-center">
         <p className="text-muted">Your bag is empty.</p>
         <Link href="/#collection" className="btn-primary mt-6 px-7 py-3">
           Start designing
