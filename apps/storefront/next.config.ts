@@ -61,6 +61,8 @@ export default function config(phase: string): NextConfig {
       }
       if (reviewMode) {
         rules.push({ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] });
+        // Campaign film/posters sit behind the review password: browser cache only, never shared caches.
+        rules.push({ source: "/media/:path*", headers: [{ key: "Cache-Control", value: "private, max-age=3600, no-transform" }] });
       }
       if (clientTestCatalog) {
         rules.push({ source: "/test/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] });

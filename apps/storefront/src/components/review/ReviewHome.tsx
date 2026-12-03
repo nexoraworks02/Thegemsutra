@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getReviewCatalog, reviewCategories, reviewImageUrl, reviewRingImageUrl, type ReviewProduct } from "@/lib/review-catalog";
 import { ReviewCard, ReviewImage, type ReviewCardData } from "./ReviewParts";
+import { VideoHero } from "@/components/home/VideoHero";
 
 const TRUST = ["Hand-made by our artisans", "Free delivery across Pakistan", "Cash on delivery", "30-day returns", "1-year warranty"];
 
@@ -10,8 +11,6 @@ export const toCard = (p: ReviewProduct): ReviewCardData => ({ handle: p.handle,
 export async function ReviewHome() {
   const catalog = await getReviewCatalog();
   if (!catalog) return <NoSnapshot />;
-  const worn = catalog.products.flatMap((p) => p.photos.filter((ph) => ph.role === "model-shot").map((ph) => ({ p, ph })));
-  const hero = worn.find(({ p }) => p.gsId === "GS-NCK-001") ?? worn[0];
   const categories = reviewCategories(catalog).map((c) => {
     const cover = catalog.products.find((p) => p.category === c.label && p.photos[0]?.role === "product-shot") ?? catalog.products.find((p) => p.category === c.label);
     return { ...c, image: cover?.photos[0] ? reviewImageUrl(cover.photos[0], "thumb") : null };
@@ -20,25 +19,9 @@ export async function ReviewHome() {
 
   return (
     <>
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-16 grid gap-10 lg:grid-cols-2 items-center">
-        <div>
-          <p className="eyebrow text-brand">Fine jewelry</p>
-          <h1 className="mt-4 text-4xl sm:text-6xl leading-[1.05]">
-            Jewelry that <em className="text-brand">tells your story</em>
-          </h1>
-          <p className="mt-6 max-w-md text-muted leading-relaxed">
-            Delicate everyday pieces and personalised designs, hand-finished by our artisans and delivered across Pakistan.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/collection" className="btn-primary px-7 py-3.5">Shop the collection</Link>
-            <Link href="#personalised" className="btn-secondary px-7 py-3.5">Personalised designs</Link>
-          </div>
-        </div>
-        <div className="relative">
-          <ReviewImage src={hero ? reviewImageUrl(hero.ph, "full") : null} alt={hero ? `${hero.p.title}, worn` : "Featured piece"} contain={false} className="aspect-square w-full rounded-sm tile shadow-soft" />
-          {hero && <p className="absolute bottom-4 left-4 bg-ivory/90 border border-line px-3 py-2 text-xs text-muted">{hero.p.title}</p>}
-        </div>
-      </section>
+      {/* Same campaign hero as the store. Collection -> the review collection; "Personalized Jewelry"
+          -> the demonstration section below (the designer, cart and checkout are switched off here). */}
+      <VideoHero collectionHref="/collection" personaliseHref={catalog.personalisedDesigns.length > 0 ? "#personalised" : null} belowBanner />
 
       <div className="border-y border-line bg-sand overflow-hidden" aria-label="Our promise">
         <div className="marquee-track flex w-max gap-12 py-3 text-[12px] tracking-[0.18em] uppercase">

@@ -18,14 +18,14 @@ the same change.
 |---|---|---|
 | `thegemsutra-hero-desktop-v2.mp4` | film, viewports ≥ 1024 px | 1280×720, H.264 High, 24 fps, 13.92 s, silent, faststart, ~2.9 MB, seamless loop |
 | `hero-desktop-v2.webp` | poster, ≥ 1024 px | 1280×720, exact first frame of the desktop film |
-| `thegemsutra-hero-mobile.mp4` | film, < 1024 px | 720×1280, H.264, 24 fps, 11.17 s, silent, faststart, ~1.07 MB |
-| `hero-mobile.webp` | poster, < 1024 px (higher-density screens) | 720×1280 = frame 28 of the mobile film |
+| `thegemsutra-hero-mobile-v2.mp4` | film, < 1024 px | 720×1280 (9:16), H.264 High, 24 fps, 12.54 s, silent, faststart, ~1.9 MB, seamless loop |
+| `hero-mobile.webp` | poster, < 1024 px (higher-density screens) | 720×1280 = first frame of the mobile film |
 | `hero-mobile-480.webp` | poster, < 1024 px (small / low-density screens) | 480×853, same frame |
 
 The browser downloads **one** poster (`<picture>` + `srcset`) and, after the page has loaded,
 **one** film: the one that matches the viewport. No film is loaded with `prefers-reduced-motion`
-or Save-Data until the visitor presses Play. The first playback of the mobile film starts at frame
-28, so it continues exactly from the poster.
+or Save-Data until the visitor presses Play. Both films open on their poster frame, so nothing
+jumps when the film fades in over the poster.
 
 Source of truth for the files: the user's local `THEGEMSUTRA-WEBSITE-HERO-PACK-v2` folder (edit
 notes in its README). The original AI clips and the first pack are kept unchanged.

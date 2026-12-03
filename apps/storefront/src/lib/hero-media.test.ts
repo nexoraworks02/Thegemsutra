@@ -22,13 +22,14 @@ describe("heroMedia", () => {
     const m = heroMedia("/media/hero");
     expect(m.local).toBe(true);
     expect(m.desktop).toEqual({ video: "/media/hero/thegemsutra-hero-desktop-v2.mp4", poster: "/media/hero/hero-desktop-v2.webp", posterSmall: null, width: 1280, height: 720, startAt: 0 });
-    expect(m.mobile).toMatchObject({ video: "/media/hero/thegemsutra-hero-mobile.mp4", poster: "/media/hero/hero-mobile.webp", posterSmall: "/media/hero/hero-mobile-480.webp", width: 720, height: 1280 });
+    expect(m.mobile).toMatchObject({ video: "/media/hero/thegemsutra-hero-mobile-v2.mp4", poster: "/media/hero/hero-mobile.webp", posterSmall: "/media/hero/hero-mobile-480.webp", width: 720, height: 1280 });
     expect(heroMedia("https://media.example.test/hero").local).toBe(false);
   });
-  it("starts the mobile film on the poster frame (frame 28 at 24 fps)", () => {
-    expect(heroMedia("/m").mobile.startAt).toBeCloseTo(28 / 24, 5);
+  it("both v2 films open on their poster frame (no start offset)", () => {
+    expect(heroMedia("/m").mobile.startAt).toBe(0);
+    expect(heroMedia("/m").desktop.startAt).toBe(0);
   });
   it("lists every required file exactly once", () => {
-    expect([...HERO_FILE_NAMES].sort()).toEqual(["hero-desktop-v2.webp", "hero-mobile-480.webp", "hero-mobile.webp", "thegemsutra-hero-desktop-v2.mp4", "thegemsutra-hero-mobile.mp4"]);
+    expect([...HERO_FILE_NAMES].sort()).toEqual(["hero-desktop-v2.webp", "hero-mobile-480.webp", "hero-mobile.webp", "thegemsutra-hero-desktop-v2.mp4", "thegemsutra-hero-mobile-v2.mp4"]);
   });
 });

@@ -21,22 +21,31 @@ function mediaAvailable(local: boolean): boolean {
 
 const ALT = "Campaign film still: a gold pendant necklace with a single clear stone, worn against burgundy velvet";
 
-export function VideoHero({ personaliseHref }: { personaliseHref: string }) {
+/**
+ * collectionHref: where "Explore Collection" goes (store: the homepage collection section; client
+ * review preview: /collection). personaliseHref: "Personalized Jewelry" (store: the ring designer;
+ * review: the on-page demonstration section - the designer is switched off there). null hides it.
+ * belowBanner: the client-review banner sits above the hero, so the stage is shortened to keep the
+ * whole hero (copy, both buttons, pause control) on the first screen.
+ */
+export function VideoHero({ collectionHref, personaliseHref, belowBanner = false }: { collectionHref: string; personaliseHref: string | null; belowBanner?: boolean }) {
   const media = heroMedia();
   const hasMedia = mediaAvailable(media.local);
   const ctas = (
     <>
-      <Link href="#collection" className="btn-hero">
+      <Link href={collectionHref} className="btn-hero">
         Explore Collection
       </Link>
-      <Link href={personaliseHref} className="btn-hero-ghost">
-        Personalized Jewelry
-      </Link>
+      {personaliseHref && (
+        <Link href={personaliseHref} className="btn-hero-ghost">
+          Personalized Jewelry
+        </Link>
+      )}
     </>
   );
 
   return (
-    <section className="hero" aria-labelledby="hero-title">
+    <section className={belowBanner ? "hero hero--below-banner" : "hero"} aria-labelledby="hero-title">
       <div className="hero-stage">
         {hasMedia && (
           <>

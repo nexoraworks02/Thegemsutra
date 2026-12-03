@@ -239,6 +239,10 @@ h1, h2, h3, .font-serif {
   min-height: 560px;
   background: radial-gradient(120% 80% at 50% 35%, var(--brand-hover) 0%, var(--brand) 45%, var(--brand-press) 100%);
 }
+/* Client review preview: the review banner (plus the two-line announcement bar on phones) sits above. */
+.hero--below-banner .hero-stage {
+  height: min(calc(100svh - 12.75rem), 177.78vw);
+}
 .hero-media {
   position: absolute;
   inset: 0;
@@ -376,6 +380,9 @@ h1, h2, h3, .font-serif {
 @media (min-width: 1024px) {
   .hero-stage {
     height: clamp(560px, calc(100svh - 7rem), 780px);
+  }
+  .hero--below-banner .hero-stage {
+    height: clamp(560px, calc(100svh - 9.25rem), 780px);
   }
   .hero-media {
     object-position: 50% 50%;

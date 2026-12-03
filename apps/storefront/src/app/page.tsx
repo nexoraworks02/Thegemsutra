@@ -54,7 +54,7 @@ export default async function HomePage() {
   return (
     <>
       {orgLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(orgLd) }} />}
-      <VideoHero personaliseHref={productPath(hero)} />
+      <VideoHero collectionHref="#collection" personaliseHref={productPath(hero)} />
 
       <div className="border-y border-line bg-sand overflow-hidden" aria-label="Our promise">
         <div className="marquee-track flex w-max gap-12 py-3 text-[12px] tracking-[0.18em] uppercase">

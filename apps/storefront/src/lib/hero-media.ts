@@ -19,9 +19,8 @@ export const HERO_DESKTOP_QUERY = "(min-width: 1024px)";
 export const HERO_FILES = {
   // v2: re-cut with dissolves and a seamless loop; the poster is the film's exact first frame.
   desktop: { video: "thegemsutra-hero-desktop-v2.mp4", poster: "hero-desktop-v2.webp", posterSmall: null, width: 1280, height: 720, startAt: 0 },
-  // The approved poster is frame 28 of the vertical film: the first playback starts there, so the
-  // film continues exactly from the poster (no jump when it fades in). Loops restart at 0.
-  mobile: { video: "thegemsutra-hero-mobile.mp4", poster: "hero-mobile.webp", posterSmall: "hero-mobile-480.webp", width: 720, height: 1280, startAt: 28 / 24 },
+  // v2: re-cut with dissolves and a seamless loop; it opens on the approved poster frame.
+  mobile: { video: "thegemsutra-hero-mobile-v2.mp4", poster: "hero-mobile.webp", posterSmall: "hero-mobile-480.webp", width: 720, height: 1280, startAt: 0 },
 } as const;
 
 /** Every file the hero needs (used for the local availability check and the deployment checklist). */
